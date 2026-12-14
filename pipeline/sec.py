@@ -279,9 +279,99 @@ def peta_cik():
     return {v["ticker"].upper(): (int(v["cik_str"]), v["title"]) for v in peta.values()}
 
 
+def ambil_teks(url):
+    import gzip
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip, deflate"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        isi = r.read()
+        if r.headers.get("Content-Encoding") == "gzip" or isi[:2] == b"\x1f\x8b":
+            isi = gzip.decompress(isi)
+    return isi
+
+
+NS_TAKS = (("fasb.org/us-gaap", "us-gaap"), ("xbrl.sec.gov/dei", "dei"), ("xbrl.ifrs.org", "ifrs-full"))
+FORM_ISI = ("10-Q", "10-K", "10-Q/A", "10-K/A", "20-F", "40-F")
+
+
+def baca_instans(xml, form, filed, accn):
+    """Fakta XBRL dari berkas instans satu laporan -> {taks: {tag: {satuan: [fakta,...]}}}.
+    Hanya konteks tanpa dimensi (angka perusahaan secara keseluruhan), sama seperti companyfacts."""
+    import xml.etree.ElementTree as ET
+    akar = ET.fromstring(xml)
+    X = "{http://www.xbrl.org/2003/instance}"
+    konteks, satuan = {}, {}
+    for c in akar.iter(X + "context"):
+        if c.find(f"{X}entity/{X}segment") is not None or c.find(f"{X}scenario") is not None:
+            continue
+        p = c.find(X + "period")
+        ins, mul, akh = p.find(X + "instant"), p.find(X + "startDate"), p.find(X + "endDate")
+        konteks[c.get("id")] = (None, ins.text.strip()) if ins is not None else (mul.text.strip(), akh.text.strip())
+    for u in akar.iter(X + "unit"):
+        ms = [m.text.split(":")[-1] for m in u.iter(X + "measure")]
+        satuan[u.get("id")] = "/".join(ms) if len(ms) > 1 else (ms[0] if ms else "")
+    hasil = {}
+    for el in akar:
+        ref = el.get("contextRef")
+        if not ref or ref not in konteks or el.text is None:
+            continue
+        uri, _, tag = el.tag[1:].partition("}")
+        taks = next((n for k, n in NS_TAKS if k in uri), None)
+        if not taks:
+            continue
+        try:
+            val = float(el.text.strip())
+        except ValueError:
+            continue
+        mul, akh = konteks[ref]
+        f = {"end": akh, "val": val, "form": form, "filed": filed, "accn": accn}
+        if mul:
+            f["start"] = mul
+        hasil.setdefault(taks, {}).setdefault(tag, {}).setdefault(satuan.get(el.get("unitRef"), ""), []).append(f)
+    return hasil
+
+
+def lengkapi_dari_laporan(ticker, cik, data, maks=6):
+    """companyfacts SEC kadang tidak memuat laporan terbaru (terjadi di 2026 untuk banyak utilitas, REIT
+    dan Citigroup: 10-Q sudah diajukan tapi angkanya tidak muncul). Laporan 10-Q/10-K beberapa periode
+    terakhir yang tidak ada di companyfacts dibaca langsung dari berkas instans XBRL-nya."""
+    ada = {f.get("accn") for tags in data.get("facts", {}).values() for isi in tags.values()
+           for d in isi.get("units", {}).values() for f in d}
+    rc = ambil(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")["filings"]["recent"]
+    hilang = [i for i in range(len(rc["form"])) if rc["form"][i] in FORM_ISI and rc["isXBRL"][i]
+              and rc["accessionNumber"][i] not in ada][:maks]
+    batas = (date.today() - timedelta(days=800)).isoformat()
+    n = 0
+    for i in hilang:
+        if rc["filingDate"][i] < batas:
+            continue
+        accn, dok = rc["accessionNumber"][i], rc["primaryDocument"][i]
+        stem = dok.rsplit(".", 1)[0]
+        url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{accn.replace('-', '')}/{stem}_htm.xml"
+        try:
+            time.sleep(0.15)
+            baru = baca_instans(ambil_teks(url), rc["form"][i], rc["filingDate"][i], accn)
+        except Exception as e:
+            print(f"   {ticker}: laporan {rc['form'][i]} {rc['reportDate'][i]} tidak terbaca ({e})")
+            continue
+        for taks, tags in baru.items():
+            for tag, units in tags.items():
+                t = data.setdefault("facts", {}).setdefault(taks, {}).setdefault(tag, {"units": {}})
+                for sat, daftar in units.items():
+                    t.setdefault("units", {}).setdefault(sat, []).extend(daftar)
+        n += 1
+    if n:
+        print(f"   {ticker}: {n} laporan dilengkapi langsung dari berkas XBRL (tidak ada di companyfacts)")
+    return data
+
+
 def tarik_satu(ticker, cik):
     """Ambil companyfacts (+ CIK lama bila ada) -> (baris_lk, baris_fakta_saham)."""
     data = ambil(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json")
+    try:
+        time.sleep(0.12)
+        data = lengkapi_dari_laporan(ticker, cik, data)
+    except Exception as e:
+        print(f"   {ticker}: pemeriksaan laporan terbaru gagal ({e})")
     for lama in CIK_LAMA.get(ticker, []):
         if lama != cik:
             try:
