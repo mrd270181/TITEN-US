@@ -1,0 +1,12 @@
+name: Diagnosa SEC (manual)
+on:
+  workflow_dispatch:
+jobs:
+  diagnosa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 pipeline/diagnosa_sec.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
