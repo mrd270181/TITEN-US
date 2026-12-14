@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "harian = harga saja, mingguan = + laporan keuangan & daftar emiten"
+        description: "harian = harga saja, mingguan = + laporan keuangan & daftar emiten, otomatis = harian tapi dilewati kalau data sudah terbaru (dipakai pemicu cron-job.org)"
         type: choice
-        options: [harian, mingguan]
+        options: [harian, mingguan, otomatis]
         default: harian
   push:
     branches: [main]
@@ -58,6 +58,7 @@ jobs:
           MODE="harian"; ULANG=""
           JADWAL="${{ github.event.schedule }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then MODE="${{ inputs.mode }}"; fi
+          if [ "$MODE" = "otomatis" ]; then MODE="harian"; ULANG="--ulang"; fi
           case "$JADWAL" in
             "0 23 * * 6") MODE="mingguan" ;;
             "20 23 * * 1-5"|"20 0-8 * * 2-6") ULANG="--ulang" ;;
