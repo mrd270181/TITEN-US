@@ -7,6 +7,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - run: pip install -q duckdb
       - run: python3 pipeline/diagnosa_sec.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
