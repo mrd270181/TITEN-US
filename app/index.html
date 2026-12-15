@@ -378,12 +378,12 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
       <div class="bungkus-tabel" style="max-height:72vh"><table class="data" id="scTabel"></table></div>
       <details class="panduan"><summary>Cara membaca SCALPING</summary><dl>
         <dt>Untuk apa</dt><dd>Memilih saham yang <b>besok (sesi malam ini WIB) kemungkinan bergerak jauh dan ramai</b> — bahan scalping. Daftar ini menebak <b>besarnya</b> gerakan, bukan arahnya; arah ditentukan saat sesi berjalan dari chart real-time.</dd>
-        <dt>Skor</dt><dd>Perkiraan seberapa jauh harga bergerak (tertinggi − terendah) di sesi malam ini, dalam persen — bukan arah. Dihitung dari ATR%, rentang, %Hrg dan gap hari bursa terakhir; setelah ±20.45 WIB ikut memakai <b>PM Gap</b> (tertulis "+ pre-market"). Diuji pada data 2026: 10% saham dengan skor tertinggi rata-rata benar-benar bergerak ±6%, yang terendah ±1,8% (rata-rata semua 2,8%). Tebal kalau ≥ 5%.</dd>
+        <dt>Skor</dt><dd>Perkiraan seberapa jauh harga bergerak (tertinggi − terendah) di sesi malam ini, dalam persen — bukan arah. Dihitung dari ATR%, rentang, %Hrg dan gap hari bursa terakhir; setelah ±20.00 WIB ikut memakai <b>PM Gap</b> (tertulis "+ pre-market"). Diuji pada data 2026: 10% saham dengan skor tertinggi rata-rata benar-benar bergerak ±6%, yang terendah ±1,8% (rata-rata semua 2,8%). Tebal kalau ≥ 5%.</dd>
         <dt>ATR% (14 hari)</dt><dd>Rata-rata rentang harian (tertinggi − terendah) 14 hari bursa terakhir, dalam persen. Penebak terkuat rentang besok: dari ±270 ribu hari bursa, 10% saham dengan ATR% tertinggi besoknya bergerak rata-rata 5,4%, yang terendah hanya 1,7% (rata-rata semua 2,8%).</dd>
         <dt>Rentang · %Hrg · Gap</dt><dd>Hari bursa terakhir: rentang tertinggi−terendah, perubahan close, dan harga buka dibanding close sebelumnya. Yang kemarin bergerak besar (naik ATAU turun) besoknya rata-rata bergerak 4,6% lawan 2,4% untuk yang diam.</dd>
         <dt>Value · Vol/MA5</dt><dd>Nilai transaksi (close × volume) dan volume dibanding rata-rata 5 hari sebelumnya. Value tinggi = selisih harga beli–jual tipis, penting untuk scalping; patokan kasar ≥ $100 Jt per hari.</dd>
         <dt>Earnings</dt><dd><b>Malam ini</b> = laporan keluar tepat sebelum sesi malam ini (sebelum bursa buka hari ini, atau setelah tutup sesi kemarin), jadi reaksinya terjadi di sesi malam ini, beserta Gerak Perk.-nya. <b>Besok pagi</b> = lapor setelah sesi malam ini tutup — hati-hati menahan posisi.</dd>
-        <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.45 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
+        <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.00 dan 20.50 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
         <dt>Urutan</dt><dd>Bawaan menurut Skor. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
       </dl></details>
     </div>
@@ -1847,12 +1847,12 @@ function gambarSC(){
   const panas = MUSIM_PANAS.some(([a, z]) => sesi >= a && sesi < z);
   document.getElementById("scRingkas").textContent = `${b.length} kandidat · sesi ${hariTgl(sesi)} (${panas ? "20.30–03.00" : "21.30–04.00"} WIB)`;
   document.getElementById("scKet").textContent = `Dihitung dari data penutupan ${tglId(tAkhir)}. ` +
-    (pmAda ? `Pre-market diperbarui ${PM.waktu} WIB.` : `Pre-market belum ada untuk sesi ini (diperbarui ±20.45 WIB pada hari bursa).`);
+    (pmAda ? `Pre-market diperbarui ${PM.waktu} WIB.` : `Pre-market belum ada untuk sesi ini (diperbarui ±20.00 dan 20.50 WIB pada hari bursa).`);
   const tanda = x => x == null ? "–" : `<span class="${kelasArah(x)}">${persen(x, 1)}</span>`;
   const pendek = t => tglId(t).replace(/ \d{4}$/, ""), sub = t => `<span class="sub-kepala">${t}</span>`;
   const T = OH.t, kmrn = pendek(tAkhir), atrDari = T[Math.max(1, T.length - 14)];
   const tglAtr = atrDari.slice(5, 7) === tAkhir.slice(5, 7) ? `${+atrDari.slice(8)}–${kmrn}` : `${pendek(atrDari)} – ${kmrn}`;
-  const tglSesi = "sesi " + pendek(sesi), tglPm = pmAda ? `${pendek(sesi)} ${PM.waktu}` : "±20.45 WIB";
+  const tglSesi = "sesi " + pendek(sesi), tglPm = pmAda ? `${pendek(sesi)} ${PM.waktu}` : "±20.00 WIB";
   const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
   buatTabel(document.getElementById("scTabel"), [
     {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
