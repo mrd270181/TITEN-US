@@ -1907,7 +1907,7 @@ function gambarSC(){
     {k: "ok", label: "Hasil" + sub(pendek(sesi)), judul: "BERHASIL = sempat naik ≥ 2% dari harga buka", f: x => x.ok == null ? "–" : x.ok ? `<span class="lbl Bagus">BERHASIL</span>` : `<span class="lbl Jelek">GAGAL</span>`, urut: x => x.ok == null ? -1 : x.ok ? 1 : 0},
     ] : [
     {k: "pmGap", label: "PM Gap" + sub(tglPm), judul: "Harga pre-market dibanding close terakhir", f: x => tanda(x.pmGap)},
-    {k: "pmVol", label: "PM Vol" + sub(tglPm), judul: "Volume pre-market (lembar)", f: x => x.pmVol == null ? "–" : ringkas(x.pmVol)},
+    {k: "pmVol", label: "PM Vol" + sub(tglPm), judul: "Volume pre-market (lembar)", f: x => !x.pmVol ? "–" : ringkas(x.pmVol)},
     ]),
   ], b, {urut: "skor", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, iS - 9)], lampau ? sesi : tAkhir)});
   gambarKB();
