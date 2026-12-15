@@ -127,6 +127,7 @@ details.panduan dt{font-weight:700;color:var(--teks)}details.panduan dd{margin:0
 #rekHarian,#rekLK,#rekVal,#rekAnalis,#rekBerita{scroll-margin-top:66px}
 .kilat{animation:kilat 1.2s ease-out}@keyframes kilat{0%{box-shadow:0 0 0 3px #f26a2e}100%{box-shadow:0 0 0 0 transparent}}
 .sig{display:block;font-size:11px}
+th .sub-kepala{display:block;font-size:10px;font-weight:600;color:var(--teks-2);text-transform:none;letter-spacing:0;margin-top:1px}
 /* LEVEL HARGA di REKOMENDASI */
 .lv-tangga{display:grid;grid-template-columns:auto auto auto 1fr;gap:0;font-size:13.5px;max-width:520px}
 .lv-tangga > div{padding:7px 10px;border-bottom:1px solid var(--garis)}
@@ -360,6 +361,30 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
         <dt>Avg · Volume · Value</dt><dd>Value = jumlah close × volume tiap hari sepanjang rentang; Volume = jumlah lembar; Avg = Value ÷ Volume (rata-rata harga tertimbang volume).</dd>
         <dt>Value min.</dt><dd>Menyaring emiten yang rata-rata transaksinya per hari di bawah batas itu.</dd>
         <dt>Lainnya</dt><dd>Nomor # tetap peringkat %Harga walau tabel diurutkan menurut kolom lain. Ketuk baris untuk membuka REKOMENDASI emiten itu dengan rentang tanggal yang sama.</dd>
+      </dl></details>
+    </div>
+    <div id="hrg-sc" hidden>
+      <div class="kartu">
+        <div class="baris-kontrol">
+          <label class="redup">Value min. <select class="kotak" id="scMinNilai"></select></label>
+          <label class="redup">ATR% min. <select class="kotak" id="scMinAtr"></select></label>
+          <label class="redup">Harga min. <select class="kotak" id="scMinHarga"></select></label>
+          <input class="kotak" id="scCari" placeholder="Cari ticker" style="width:120px">
+        </div>
+        <div class="rel" id="scChip"></div>
+        <div style="font-weight:800;margin-top:6px" id="scRingkas"></div>
+        <div class="redup" style="font-size:12px" id="scKet"></div>
+      </div>
+      <div class="bungkus-tabel" style="max-height:72vh"><table class="data" id="scTabel"></table></div>
+      <details class="panduan"><summary>Cara membaca SCALPING</summary><dl>
+        <dt>Untuk apa</dt><dd>Memilih saham yang <b>besok (sesi malam ini WIB) kemungkinan bergerak jauh dan ramai</b> — bahan scalping. Daftar ini menebak <b>besarnya</b> gerakan, bukan arahnya; arah ditentukan saat sesi berjalan dari chart real-time.</dd>
+        <dt>Skor</dt><dd>Perkiraan seberapa jauh harga bergerak (tertinggi − terendah) di sesi malam ini, dalam persen — bukan arah. Dihitung dari ATR%, rentang, %Hrg dan gap hari bursa terakhir; setelah ±20.45 WIB ikut memakai <b>PM Gap</b> (tertulis "+ pre-market"). Diuji pada data 2026: 10% saham dengan skor tertinggi rata-rata benar-benar bergerak ±6%, yang terendah ±1,8% (rata-rata semua 2,8%). Tebal kalau ≥ 5%.</dd>
+        <dt>ATR% (14 hari)</dt><dd>Rata-rata rentang harian (tertinggi − terendah) 14 hari bursa terakhir, dalam persen. Penebak terkuat rentang besok: dari ±270 ribu hari bursa, 10% saham dengan ATR% tertinggi besoknya bergerak rata-rata 5,4%, yang terendah hanya 1,7% (rata-rata semua 2,8%).</dd>
+        <dt>Rentang · %Hrg · Gap</dt><dd>Hari bursa terakhir: rentang tertinggi−terendah, perubahan close, dan harga buka dibanding close sebelumnya. Yang kemarin bergerak besar (naik ATAU turun) besoknya rata-rata bergerak 4,6% lawan 2,4% untuk yang diam.</dd>
+        <dt>Value · Vol/MA5</dt><dd>Nilai transaksi (close × volume) dan volume dibanding rata-rata 5 hari sebelumnya. Value tinggi = selisih harga beli–jual tipis, penting untuk scalping; patokan kasar ≥ $100 Jt per hari.</dd>
+        <dt>Earnings</dt><dd><b>Malam ini</b> = laporan keluar tepat sebelum sesi malam ini (sebelum bursa buka hari ini, atau setelah tutup sesi kemarin), jadi reaksinya terjadi di sesi malam ini, beserta Gerak Perk.-nya. <b>Besok pagi</b> = lapor setelah sesi malam ini tutup — hati-hati menahan posisi.</dd>
+        <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.45 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
+        <dt>Urutan</dt><dd>Bawaan menurut Skor. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
       </dl></details>
     </div>
   </section>
@@ -1446,13 +1471,24 @@ function bukaRekRentang(t, dari, sampai){
 function bukaHarga(){
   if (!hrgSiap){
     hrgSiap = true;
-    buatChip(document.getElementById("hrgTab"), [["nt", "NAIK & TURUN"], ["ph", "%HARGA TINGGI & RENDAH"]], hrgMode, m => { hrgMode = m; tampilHarga(); });
+    buatChip(document.getElementById("hrgTab"), [["nt", "NAIK & TURUN"], ["ph", "%HARGA TINGGI & RENDAH"], ["sc", "SCALPING"]], hrgMode, m => { hrgMode = m; tampilHarga(); });
   }
   tampilHarga();
 }
 async function tampilHarga(){
   document.getElementById("hrg-nt").hidden = hrgMode !== "nt";
   document.getElementById("hrg-ph").hidden = hrgMode !== "ph";
+  document.getElementById("hrg-sc").hidden = hrgMode !== "sc";
+  if (hrgMode === "sc"){
+    if (!OH){
+      document.getElementById("scRingkas").textContent = "Memuat harga harian…";
+      try { OH = await ambilJSON("data/harga-ohlc.json?v=" + MAN.versi); }
+      catch (e) { document.getElementById("scRingkas").textContent = "Data belum tersedia."; return; }
+    }
+    if (!scSiap) await siapSC();
+    gambarSC();
+    return;
+  }
   if (hrgMode === "nt"){
     if (!OH){
       document.getElementById("ntHitung").textContent = "Memuat harga harian…";
@@ -1728,6 +1764,113 @@ function kotakLevel(t){
     `tanggal = hari harga itu tersentuh. ${supJauh || resJauh ? `Karena dalam setahun terakhir levelnya kurang, sebagian ${[supJauh ? "support" : "", resJauh ? "resistance" : ""].filter(Boolean).join(" dan ")} <b>diambil dari riwayat ±2 tahun</b> (lihat tahunnya). ` : ""}` +
     `Support/resistance adalah daerah, bukan angka pasti; harga bisa menembusnya. Persen = jarak dari close terakhir.</p></div>`;
   return h;
+}
+
+/* ---------- SCALPING: kandidat sesi malam ini ---------- */
+let scSiap = false, scMinNilai = 1e8, scMinAtr = 3, scMinHarga = 5, scFilter = "semua", PM = null;
+const SC_NILAI = [[0, "tanpa batas"], [5e7, "$50 Jt/hari"], [1e8, "$100 Jt/hari"], [5e8, "$500 Jt/hari"], [1e9, "$1 M/hari"]];
+const SC_ATR = [[0, "tanpa batas"], [2, "2%"], [3, "3%"], [4, "4%"], [5, "5%"]];
+const SC_HARGA = [[0, "tanpa batas"], [5, "$5"], [10, "$10"], [20, "$20"]];
+function sesiBerikut(t){            // hari bursa New York berikutnya sesudah tanggal t
+  let d = t;
+  for (let i = 0; i < 10; i++){
+    d = tambahHari(d, 1);
+    const hr = new Date(d + "T12:00:00Z").getUTCDay();
+    if (hr === 0 || hr === 6) continue;
+    if (LIBUR_AS.some(([x, , st]) => x === d && st === "Tutup")) continue;
+    return d;
+  }
+  return d;
+}
+async function siapSC(){
+  scSiap = true;
+  const isi = (id, daftar, nilai, ubah) => {
+    const el = document.getElementById(id);
+    el.innerHTML = daftar.map(([v, t]) => `<option value="${v}" ${v === nilai ? "selected" : ""}>${t}</option>`).join("");
+    el.onchange = () => { ubah(+el.value); gambarSC(); };
+  };
+  isi("scMinNilai", SC_NILAI, scMinNilai, v => scMinNilai = v);
+  isi("scMinAtr", SC_ATR, scMinAtr, v => scMinAtr = v);
+  isi("scMinHarga", SC_HARGA, scMinHarga, v => scMinHarga = v);
+  buatChip(document.getElementById("scChip"), [["semua", "Semua kandidat"], ["earn", "Earnings malam ini"], ["gerak", "Kemarin bergerak ≥ 3%"], ["pm", "Pre-market ±3%"]],
+    scFilter, m => { scFilter = m; gambarSC(); });
+  const ic = document.getElementById("scCari");
+  ic.oninput = () => { ic.value = ic.value.toUpperCase().replace(/[^A-Z.\-]/g, ""); gambarSC(); };
+  try { PM = await ambilJSON("data/premarket.json?t=" + Date.now()); } catch (e) { PM = null; }
+}
+function barisSC(){
+  const T = OH.t, n = T.length, iS = n - 1, tAkhir = T[iS], sesi = sesiBerikut(tAkhir);
+  const earn = {};
+  for (const e of (KAL && KAL.earnings) || []){
+    if ((e.tanggal === tAkhir && e.waktu === "pasca") || (e.tanggal === sesi && e.waktu === "pra")) earn[e.ticker] = {k: "malam", e};
+    else if (e.tanggal === sesi && e.waktu !== "pra" && !earn[e.ticker]) earn[e.ticker] = {k: "besok", e};
+  }
+  const pmOk = PM && PM.sesi === sesi ? PM.d : null;
+  const hasil = [];
+  for (const r of R){
+    const d = OH.d[r.ticker]; if (!d) continue;
+    const [o, h, l, c, v] = d;
+    if (c[iS] == null || c[iS - 1] == null || !v[iS]) continue;
+    let ja = 0, na = 0;
+    for (let k = Math.max(1, iS - 13); k <= iS; k++) if (h[k] != null && l[k] != null && c[k - 1]){ ja += 100 * (h[k] - l[k]) / c[k - 1]; na++; }
+    let j5 = 0, n5 = 0;
+    for (let k = Math.max(0, iS - 5); k < iS; k++) if (v[k]){ j5 += v[k]; n5++; }
+    const pm = pmOk && pmOk[r.ticker];
+    hasil.push({_id: r.ticker, t: r.ticker, nama: r.nama, lk: r.label_lk, c: c[iS],
+      chg: 100 * (c[iS] / c[iS - 1] - 1), gap: o[iS] != null ? 100 * (o[iS] / c[iS - 1] - 1) : null,
+      rng: h[iS] != null && l[iS] != null ? 100 * (h[iS] - l[iS]) / c[iS - 1] : null,
+      atr: na >= 10 ? ja / na : null, nilai: c[iS] * v[iS], rv: n5 >= 4 ? v[iS] / (j5 / n5) : null,
+      earn: earn[r.ticker] || null, earnUrut: earn[r.ticker] ? (earn[r.ticker].k === "malam" ? 2 : 1) : 0,
+      pmGap: pm ? pm[1] : null, pmVol: pm ? pm[2] : null});
+    const x = hasil[hasil.length - 1];
+    x.skor = skorSC(x);
+  }
+  return {hasil, tAkhir, sesi, pmAda: !!pmOk};
+}
+/* SKOR = perkiraan rentang gerak (tertinggi−terendah, % dari harga buka) di sesi malam ini.
+   Regresi dilatih pada data 2025, diuji pada 2026 (518 emiten, ±274 ribu hari bursa):
+   tanpa pre-market korelasi 0,63; dengan gap sesi itu sendiri (diwakili PM Gap) 0,67. */
+function skorSC(x){
+  if (x.atr == null || x.rng == null) return null;
+  const a = Math.abs, gk = a(x.gap ?? 0), ck = a(x.chg);
+  return x.pmGap != null
+    ? 0.442 + 0.356 * x.atr + 0.373 * x.rng - 0.126 * ck + 0.181 * gk + 0.429 * a(x.pmGap)
+    : 0.414 + 0.436 * x.atr + 0.421 * x.rng - 0.132 * ck + 0.200 * gk;
+}
+function gambarSC(){
+  const {hasil, tAkhir, sesi, pmAda} = barisSC(), q = document.getElementById("scCari").value;
+  let b = hasil.filter(x => x.nilai >= scMinNilai && (x.atr ?? 0) >= scMinAtr && x.c >= scMinHarga);
+  if (scFilter === "earn") b = b.filter(x => x.earn && x.earn.k === "malam");
+  if (scFilter === "gerak") b = b.filter(x => Math.abs(x.chg) >= 3 || Math.abs(x.gap ?? 0) >= 3);
+  if (scFilter === "pm") b = b.filter(x => x.pmGap != null && Math.abs(x.pmGap) >= 3);
+  if (q) b = hasil.filter(x => x.t.startsWith(q));
+  const panas = MUSIM_PANAS.some(([a, z]) => sesi >= a && sesi < z);
+  document.getElementById("scRingkas").textContent = `${b.length} kandidat · sesi ${hariTgl(sesi)} (${panas ? "20.30–03.00" : "21.30–04.00"} WIB)`;
+  document.getElementById("scKet").textContent = `Dihitung dari data penutupan ${tglId(tAkhir)}. ` +
+    (pmAda ? `Pre-market diperbarui ${PM.waktu} WIB.` : `Pre-market belum ada untuk sesi ini (diperbarui ±20.45 WIB pada hari bursa).`);
+  const tanda = x => x == null ? "–" : `<span class="${kelasArah(x)}">${persen(x, 1)}</span>`;
+  const pendek = t => tglId(t).replace(/ \d{4}$/, ""), sub = t => `<span class="sub-kepala">${t}</span>`;
+  const T = OH.t, kmrn = pendek(tAkhir), atrDari = T[Math.max(1, T.length - 14)];
+  const tglAtr = atrDari.slice(5, 7) === tAkhir.slice(5, 7) ? `${+atrDari.slice(8)}–${kmrn}` : `${pendek(atrDari)} – ${kmrn}`;
+  const tglSesi = "sesi " + pendek(sesi), tglPm = pmAda ? `${pendek(sesi)} ${PM.waktu}` : "±20.45 WIB";
+  const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
+  buatTabel(document.getElementById("scTabel"), [
+    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
+    {k: "c", label: "Close" + sub(kmrn), judul: "Harga penutupan hari bursa terakhir", f: x => angka(x.c)},
+    {k: "chg", label: "%Hrg" + sub(kmrn), judul: "Perubahan close hari bursa terakhir", f: x => tanda(x.chg)},
+    {k: "gap", label: "Gap" + sub(kmrn), judul: "Harga buka dibanding close sebelumnya, hari bursa terakhir", f: x => tanda(x.gap)},
+    {k: "rng", label: "Rentang" + sub(kmrn), judul: "Tertinggi − terendah hari bursa terakhir, % dari close sebelumnya", f: x => tebal(x.rng, 5, y => angka(y, 1) + "%")},
+    {k: "atr", label: "ATR% 14" + sub(tglAtr), judul: "Rata-rata rentang harian 14 hari bursa terakhir — penebak terkuat rentang besok", f: x => tebal(x.atr, 4, y => angka(y, 1) + "%")},
+    {k: "skor", label: "Skor" + sub(tglSesi), judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi malam ini, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
+      f: x => x.skor == null ? "–" : `<b style="font-size:14px;color:${x.skor >= 5 ? "var(--merek-tua)" : "inherit"}">${angka(x.skor, 1)}%</b><span class="nama-kecil">${x.pmGap != null ? "+ pre-market" : "perk. gerak"}</span>`},
+    {k: "nilai", label: "Value" + sub(kmrn), judul: "Close × volume hari bursa terakhir", f: x => usd(x.nilai)},
+    {k: "rv", label: "Vol/MA5" + sub(kmrn), judul: "Volume hari bursa terakhir dibanding rata-rata 5 hari sebelumnya", f: x => tebal(x.rv, 2, y => angka(y, 1) + "×")},
+    {k: "earnUrut", label: "Earnings" + sub(tglSesi), kiri: true, judul: "Laporan keuangan yang reaksinya jatuh di sesi malam ini", f: x => !x.earn ? `<span class="redup">–</span>` :
+      x.earn.k === "malam" ? `<b style="color:var(--merek-tua)">malam ini</b>${x.earn.e.gerak_perkiraan ? `<span class="nama-kecil">Gerak Perk. ±${angka(x.earn.e.gerak_perkiraan, 1)}%</span>` : ""}`
+                           : `<span class="redup">besok pagi</span>`},
+    {k: "pmGap", label: "PM Gap" + sub(tglPm), judul: "Harga pre-market dibanding close terakhir", f: x => tanda(x.pmGap)},
+    {k: "pmVol", label: "PM Vol" + sub(tglPm), judul: "Volume pre-market (lembar)", f: x => x.pmVol == null ? "–" : ringkas(x.pmVol)},
+  ], b, {urut: "skor", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, OH.t.length - 10)], tAkhir)});
 }
 
 /* ---------- tabel harian REKOMENDASI (seperti TITEN, tanpa net foreign) ---------- */
