@@ -380,6 +380,8 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
         <div class="label-kecil" style="margin-top:0">Tingkat keberhasilan Skor · uji ulang sesi-sesi terakhir</div>
         <p class="redup" style="font-size:12px;margin:4px 0 8px">Untuk tiap sesi: skor dihitung hanya dari data <b>sebelum</b> sesi itu (seperti yang Anda lihat pagi harinya, tanpa pre-market), dipakai saringan yang sedang aktif di atas, lalu diambil <b>10 saham skor tertinggi</b> dan dibandingkan dengan gerak yang benar-benar terjadi di sesi itu.</p>
         <div class="ringkas-an" id="kbRingkas" style="margin-bottom:8px"></div>
+        <div class="baris-kontrol" style="margin-bottom:8px;flex-wrap:wrap;gap:8px"><label class="redup">Sesi <select class="kotak" id="kbSesi"><option value="">Semua sesi</option></select></label>
+          <span class="redup" style="font-size:12px"><span class="lbl Bagus">BERHASIL</span> = sempat naik ≥ 2% dari harga buka (beli di harga buka, bisa jual untung 2%).</span></div>
         <div class="bungkus-tabel" style="max-height:60vh;min-height:0"><table class="data" id="kbTabel"></table></div>
       </div>
       <details class="panduan"><summary>Cara membaca SCALPING</summary><dl>
@@ -390,7 +392,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
         <dt>Value · Vol/MA5</dt><dd>Nilai transaksi (close × volume) dan volume dibanding rata-rata 5 hari sebelumnya. Value tinggi = selisih harga beli–jual tipis, penting untuk scalping; patokan kasar ≥ $100 Jt per hari.</dd>
         <dt>Earnings</dt><dd><b>Malam ini</b> = laporan keluar tepat sebelum sesi malam ini (sebelum bursa buka hari ini, atau setelah tutup sesi kemarin), jadi reaksinya terjadi di sesi malam ini, beserta Gerak Perk.-nya. <b>Besok pagi</b> = lapor setelah sesi malam ini tutup — hati-hati menahan posisi.</dd>
         <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.00 dan 20.50 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
-        <dt>Tingkat keberhasilan</dt><dd>Tabel di bawah: <b>Rentang Top 10</b> = rata-rata (tertinggi − terendah) ÷ harga buka dari 10 saham skor tertinggi; <b>Semua emiten</b> = pembanding rata-rata seluruh 518 emiten; <b>Rentang ≥ 3%</b> = berapa dari 10 saham itu yang bergerak minimal 3%; <b>Naik ≥ 2% / Turun ≥ 2%</b> = berapa yang sempat naik (atau turun) minimal 2% dari harga buka — ruang untung scalping di atas biaya Gotrade ±0,7%. Arah tidak ditebak skor, jadi lihat keduanya.</dd>
+        <dt>Tingkat keberhasilan</dt><dd>Tabel di bawah: tiap baris = satu dari 10 saham skor tertinggi pada sesi itu, dengan harga Buka, Terendah, Tertinggi, Tutup. <b>BERHASIL</b> = harga sempat naik minimal 2% dari harga buka — kalau dibeli di harga buka, ada kesempatan jual untung 2% (di atas biaya Gotrade ±0,7%). <b>GAGAL</b> = tidak pernah naik 2%. <b>Semua emiten</b> = pembanding rentang rata-rata seluruh 518 emiten. Pilih satu sesi di kotak <i>Sesi</i> untuk melihat hari tertentu saja.</dd>
         <dt>Urutan</dt><dd>Bawaan menurut Skor. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
       </dl></details>
     </div>
@@ -1910,37 +1912,48 @@ function ujiSC(){
     const terbaik = top.reduce((a, b) => b.nyata > a.nyata ? b : a);
     hasil.push({_id: T[i], tgl: T[i], jml: top.length, skor: rata(x => x.skor), nyata: rata(x => x.nyata), semua: nRng ? sRng / nRng : null,
       kena3: hit(x => x.nyata >= 3), naik2: hit(x => x.naik >= 2), turun2: hit(x => x.turun >= 2),
-      salahSatu: hit(x => x.naik >= 2 || x.turun >= 2), terbaik, daftar: top.map(x => x.t).join(", ")});
+      salahSatu: hit(x => x.naik >= 2 || x.turun >= 2), terbaik, daftar: top.map(x => x.t).join(", "),
+      top: top.map((x, r) => ({_id: T[i] + x.t, tgl: T[i], t: x.t, rank: r + 1, skor: x.skor, o: OH.d[x.t][0][i], h: OH.d[x.t][1][i], l: OH.d[x.t][2][i], c: OH.d[x.t][3][i],
+        nyata: x.nyata, naik: x.naik, turun: x.turun, ok: x.naik >= 2}))});
   }
   return hasil;
 }
+let kbSesi = "";
 function gambarKB(){
-  const b = ujiSC(), el = document.getElementById("kbTabel");
+  const b = ujiSC(), el = document.getElementById("kbTabel"), pil = document.getElementById("kbSesi");
   if (!b.length){ el.innerHTML = `<tbody><tr><td class="kosong kiri">Belum cukup data.</td></tr></tbody>`; document.getElementById("kbRingkas").innerHTML = ""; return; }
-  const rata = f => b.reduce((s, x) => s + f(x), 0) / b.length, jum = f => b.reduce((s, x) => s + f(x), 0), N = jum(x => x.jml);
-  const pct = (k, t) => `${k}/${t}`;
+  if (!pil.dataset.isi){
+    pil.dataset.isi = 1;
+    pil.onchange = () => { kbSesi = pil.value; gambarKB(); };
+  }
+  pil.innerHTML = `<option value="">Semua sesi (${b.length})</option>` + b.slice().reverse().map(x => `<option value="${x.tgl}">${hariTgl(x.tgl)}</option>`).join("");
+  pil.value = b.some(x => x.tgl === kbSesi) ? kbSesi : "";
+  const sesi = b.filter(x => !pil.value || x.tgl === pil.value), baris = sesi.flatMap(x => x.top);
+  const rata = (a, f) => a.reduce((s, x) => s + f(x), 0) / a.length, nOk = baris.filter(x => x.ok).length;
+  const semua = rata(sesi, x => x.semua || 0), rng = rata(baris, x => x.nyata);
   buatTabel(el, [
-    {k: "tgl", label: "Sesi", kiri: true, f: x => `<b>${hariTgl(x.tgl)}</b>`},
-    {k: "skor", label: "Skor Top 10", judul: "Rata-rata skor (perkiraan rentang) 10 saham teratas", f: x => angka(x.skor, 1) + "%"},
-    {k: "nyata", label: "Rentang Top 10", judul: "Rata-rata rentang yang benar-benar terjadi", f: x => `<b style="color:${x.nyata >= x.semua * 1.5 ? "var(--merek-tua)" : "inherit"}">${angka(x.nyata, 1)}%</b>`},
-    {k: "semua", label: "Semua emiten", judul: "Pembanding: rata-rata rentang seluruh emiten di sesi itu", f: x => x.semua == null ? "–" : angka(x.semua, 1) + "%"},
-    {k: "kena3", label: "Rentang ≥ 3%", f: x => pct(x.kena3, x.jml)},
-    {k: "naik2", label: "Naik ≥ 2%", judul: "Sempat naik minimal 2% dari harga buka", f: x => `<span class="naik">${pct(x.naik2, x.jml)}</span>`},
-    {k: "turun2", label: "Turun ≥ 2%", judul: "Sempat turun minimal 2% dari harga buka", f: x => `<span class="turun">${pct(x.turun2, x.jml)}</span>`},
-    {k: "salahSatu", label: "Naik/Turun ≥ 2%", judul: "Sempat bergerak minimal 2% dari harga buka ke salah satu arah", f: x => pct(x.salahSatu, x.jml)},
-    {k: "terbaikN", label: "Gerak terbesar", kiri: true, f: x => `<span class="tkr" title="${esc(x.daftar)}">${x.terbaik.t}</span> <span class="redup">${angka(x.terbaik.nyata, 1)}%</span>`, urut: x => x.terbaik.nyata},
-  ], b, {urut: "tgl", arah: -1, kaki: () =>
-    `<td class="kiri">Rata-rata ${b.length} sesi</td><td>${angka(rata(x => x.skor), 1)}%</td><td><b>${angka(rata(x => x.nyata), 1)}%</b></td><td>${angka(rata(x => x.semua || 0), 1)}%</td>` +
-    `<td>${Math.round(100 * jum(x => x.kena3) / N)}%</td><td class="naik">${Math.round(100 * jum(x => x.naik2) / N)}%</td><td class="turun">${Math.round(100 * jum(x => x.turun2) / N)}%</td>` +
-    `<td>${Math.round(100 * jum(x => x.salahSatu) / N)}%</td><td></td>`});
+    {k: "tgl", label: "Sesi", kiri: true, f: x => `<b>${hariTgl(x.tgl)}</b>`, urut: x => x.tgl + String(99 - x.rank).padStart(2, "0")},
+    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span> <span class="redup" style="font-size:11px">#${x.rank}</span>`},
+    {k: "skor", label: "Skor", judul: "Skor pagi itu (perkiraan rentang)", f: x => angka(x.skor, 1) + "%"},
+    {k: "o", label: "Buka", f: x => angka(x.o)},
+    {k: "l", label: "Terendah", f: x => `<span class="turun">${angka(x.l)}</span>`},
+    {k: "h", label: "Tertinggi", f: x => `<span class="naik">${angka(x.h)}</span>`},
+    {k: "c", label: "Tutup", f: x => angka(x.c)},
+    {k: "naik", label: "Naik maks", judul: "Tertinggi dibanding harga buka", f: x => `<span class="naik">+${angka(x.naik, 1)}%</span>`},
+    {k: "turun", label: "Turun maks", judul: "Terendah dibanding harga buka", f: x => `<span class="turun">−${angka(x.turun, 1)}%</span>`},
+    {k: "nyata", label: "Rentang", judul: "(Tertinggi − Terendah) ÷ Buka", f: x => `<b>${angka(x.nyata, 1)}%</b>`},
+    {k: "ok", label: "Hasil", judul: "BERHASIL = sempat naik ≥ 2% dari harga buka", f: x => x.ok ? `<span class="lbl Bagus">BERHASIL</span>` : `<span class="lbl Jelek">GAGAL</span>`, urut: x => x.ok ? 1 : 0},
+  ], baris, {urut: "tgl", arah: -1, kaki: () =>
+    `<td class="kiri">${sesi.length} sesi</td><td class="kiri">${baris.length} saham</td><td>${angka(rata(baris, x => x.skor), 1)}%</td><td></td><td></td><td></td><td></td>` +
+    `<td class="naik">+${angka(rata(baris, x => x.naik), 1)}%</td><td class="turun">−${angka(rata(baris, x => x.turun), 1)}%</td><td><b>${angka(rng, 1)}%</b></td>` +
+    `<td><span class="lbl Bagus">${nOk}/${baris.length}</span></td>`});
   el.querySelectorAll("tbody tr").forEach(tr => tr.style.cursor = "default");
-  const kali = rata(x => x.nyata) / rata(x => x.semua || 1);
   document.getElementById("kbRingkas").innerHTML = `
-    <div class="sel"><span class="k">Rentang Top 10</span><span class="besar angka">${angka(rata(x => x.nyata), 1)}%</span></div>
-    <div class="sel"><span class="k">Semua emiten</span><span class="besar angka">${angka(rata(x => x.semua || 0), 1)}%</span></div>
-    <div class="sel"><span class="k">Lebih liar</span><span class="besar angka">${angka(kali, 1)}×</span></div>
-    <div class="sel"><span class="k">Rentang ≥ 3%</span><span class="besar angka">${Math.round(100 * jum(x => x.kena3) / N)}%</span></div>
-    <div class="sel"><span class="k">Naik ≥ 2% dari buka</span><span class="besar angka naik">${Math.round(100 * jum(x => x.naik2) / N)}%</span></div>`;
+    <div class="sel"><span class="k">Berhasil</span><span class="besar angka naik">${Math.round(100 * nOk / baris.length)}%</span><span class="redup" style="font-size:12px">${nOk} dari ${baris.length}</span></div>
+    <div class="sel"><span class="k">Rentang Top 10</span><span class="besar angka">${angka(rng, 1)}%</span></div>
+    <div class="sel"><span class="k">Semua emiten</span><span class="besar angka">${angka(semua, 1)}%</span></div>
+    <div class="sel"><span class="k">Lebih liar</span><span class="besar angka">${angka(rng / semua, 1)}×</span></div>
+    <div class="sel"><span class="k">Rentang ≥ 3%</span><span class="besar angka">${Math.round(100 * baris.filter(x => x.nyata >= 3).length / baris.length)}%</span></div>`;
 }
 
 /* ---------- tabel harian REKOMENDASI (seperti TITEN, tanpa net foreign) ---------- */
