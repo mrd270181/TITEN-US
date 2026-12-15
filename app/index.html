@@ -371,6 +371,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
           <label class="redup">ATR% min. <select class="kotak" id="scMinAtr"></select></label>
           <label class="redup">Harga min. <select class="kotak" id="scMinHarga"></select></label>
           <input class="kotak" id="scCari" placeholder="Cari ticker" style="width:120px">
+          <label class="redup">Skor untuk sesi <select class="kotak" id="scSesi"></select></label>
         </div>
         <div class="rel" id="scChip"></div>
         <div style="font-weight:800;margin-top:6px" id="scRingkas"></div>
@@ -1812,16 +1813,23 @@ async function siapSC(){
     scFilter, m => { scFilter = m; gambarSC(); });
   const ic = document.getElementById("scCari");
   ic.oninput = () => { ic.value = ic.value.toUpperCase().replace(/[^A-Z.\-]/g, ""); gambarSC(); };
+  // pilihan sesi: sesi berikutnya (bawaan) atau sesi lampau untuk mencocokkan dengan hasil nyatanya
+  const ps = document.getElementById("scSesi"), T = OH.t;
+  ps.innerHTML = `<option value="">${hariTgl(sesiBerikut(T[T.length - 1]))} · berikutnya</option>` +
+    T.slice(16).reverse().map(t => `<option value="${t}">${hariTgl(t)} · sudah lewat</option>`).join("");
+  ps.onchange = () => { scSesiPilih = ps.value; if (scSesiPilih) kbSesi = scSesiPilih; gambarSC(); };
   try { PM = await ambilJSON("data/premarket.json?t=" + Date.now()); } catch (e) { PM = null; }
 }
+let scSesiPilih = "";   // "" = sesi berikutnya; tanggal = sesi lampau (uji silang dengan hasil nyata)
 function barisSC(){
-  const T = OH.t, n = T.length, iS = n - 1, tAkhir = T[iS], sesi = sesiBerikut(tAkhir);
+  const T = OH.t, n = T.length, iL = scSesiPilih ? T.indexOf(scSesiPilih) : -1;
+  const iS = iL > 0 ? iL - 1 : n - 1, tAkhir = T[iS], sesi = iL > 0 ? T[iL] : sesiBerikut(tAkhir);
   const earn = {};
   for (const e of (KAL && KAL.earnings) || []){
     if ((e.tanggal === tAkhir && e.waktu === "pasca") || (e.tanggal === sesi && e.waktu === "pra")) earn[e.ticker] = {k: "malam", e};
     else if (e.tanggal === sesi && e.waktu !== "pra" && !earn[e.ticker]) earn[e.ticker] = {k: "besok", e};
   }
-  const pmOk = PM && PM.sesi === sesi ? PM.d : null;
+  const pmOk = iL < 0 && PM && PM.sesi === sesi ? PM.d : null;
   const hasil = [];
   for (const r of R){
     const d = OH.d[r.ticker]; if (!d) continue;
@@ -1840,8 +1848,12 @@ function barisSC(){
       pmGap: pm ? pm[1] : null, pmVol: pm ? pm[2] : null});
     const x = hasil[hasil.length - 1];
     x.skor = skorSC(x);
+    if (iL > 0 && o[iL] && h[iL] != null && l[iL] != null){   // hasil nyata sesi yang dipilih
+      x.nO = o[iL]; x.nH = h[iL]; x.nL = l[iL]; x.nC = c[iL];
+      x.nRng = 100 * (h[iL] - l[iL]) / o[iL]; x.nNaik = 100 * (h[iL] / o[iL] - 1); x.ok = x.nNaik >= 2;
+    }
   }
-  return {hasil, tAkhir, sesi, pmAda: !!pmOk};
+  return {hasil, tAkhir, sesi, iS, lampau: iL > 0, pmAda: !!pmOk};
 }
 /* SKOR = perkiraan rentang gerak (tertinggi−terendah, % dari harga buka) di sesi malam ini.
    Regresi dilatih pada data 2025, diuji pada 2026 (518 emiten, ±274 ribu hari bursa):
@@ -1854,19 +1866,20 @@ function skorSC(x){
     : 0.414 + 0.436 * x.atr + 0.421 * x.rng - 0.132 * ck + 0.200 * gk;
 }
 function gambarSC(){
-  const {hasil, tAkhir, sesi, pmAda} = barisSC(), q = document.getElementById("scCari").value;
+  const {hasil, tAkhir, sesi, iS, lampau, pmAda} = barisSC(), q = document.getElementById("scCari").value;
   let b = hasil.filter(x => x.nilai >= scMinNilai && (x.atr ?? 0) >= scMinAtr && x.c >= scMinHarga);
   if (scFilter === "earn") b = b.filter(x => x.earn && x.earn.k === "malam");
   if (scFilter === "gerak") b = b.filter(x => Math.abs(x.chg) >= 3 || Math.abs(x.gap ?? 0) >= 3);
   if (scFilter === "pm") b = b.filter(x => x.pmGap != null && Math.abs(x.pmGap) >= 3);
   if (q) b = hasil.filter(x => x.t.startsWith(q));
   const panas = MUSIM_PANAS.some(([a, z]) => sesi >= a && sesi < z);
-  document.getElementById("scRingkas").textContent = `${b.length} kandidat · sesi ${hariTgl(sesi)} (${panas ? "20.30–03.00" : "21.30–04.00"} WIB)`;
-  document.getElementById("scKet").textContent = `Dihitung dari data penutupan ${tglId(tAkhir)}. ` +
-    (pmAda ? `Pre-market diperbarui ${PM.waktu} WIB.` : `Pre-market belum ada untuk sesi ini (diperbarui ±20.00 dan 20.50 WIB pada hari bursa).`);
+  document.getElementById("scRingkas").textContent = `${b.length} kandidat · sesi ${hariTgl(sesi)} (${panas ? "20.30–03.00" : "21.30–04.00"} WIB)` + (lampau ? " · sudah lewat" : "");
+  document.getElementById("scKet").innerHTML = `Dihitung dari data penutupan ${tglId(tAkhir)}. ` + (lampau
+    ? `<b>Mode cek ulang:</b> skor seperti yang terlihat pagi itu (tanpa pre-market); kolom <b>Buka · Terendah · Tertinggi · Hasil</b> = yang benar-benar terjadi di sesi ${hariTgl(sesi)}. Bandingkan dengan tabel tingkat keberhasilan di bawah (sesinya ikut terpilih).`
+    : pmAda ? `Pre-market diperbarui ${PM.waktu} WIB.` : `Pre-market belum ada untuk sesi ini (diperbarui ±20.00 dan 20.50 WIB pada hari bursa).`);
   const tanda = x => x == null ? "–" : `<span class="${kelasArah(x)}">${persen(x, 1)}</span>`;
   const pendek = t => tglId(t).replace(/ \d{4}$/, ""), sub = t => `<span class="sub-kepala">${t}</span>`;
-  const T = OH.t, kmrn = pendek(tAkhir), atrDari = T[Math.max(1, T.length - 14)];
+  const T = OH.t, kmrn = pendek(tAkhir), atrDari = T[Math.max(1, iS - 13)];
   const tglAtr = atrDari.slice(5, 7) === tAkhir.slice(5, 7) ? `${+atrDari.slice(8)}–${kmrn}` : `${pendek(atrDari)} – ${kmrn}`;
   const tglSesi = "sesi " + pendek(sesi), tglPm = pmAda ? `${pendek(sesi)} ${PM.waktu}` : "±20.00 WIB";
   const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
@@ -1877,16 +1890,25 @@ function gambarSC(){
     {k: "gap", label: "Gap" + sub(kmrn), judul: "Harga buka dibanding close sebelumnya, hari bursa terakhir", f: x => tanda(x.gap)},
     {k: "rng", label: "Rentang" + sub(kmrn), judul: "Tertinggi − terendah hari bursa terakhir, % dari close sebelumnya", f: x => tebal(x.rng, 5, y => angka(y, 1) + "%")},
     {k: "atr", label: "ATR% 14" + sub(tglAtr), judul: "Rata-rata rentang harian 14 hari bursa terakhir — penebak terkuat rentang besok", f: x => tebal(x.atr, 4, y => angka(y, 1) + "%")},
-    {k: "skor", label: "Skor" + sub(tglSesi), judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi malam ini, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
+    {k: "skor", label: "Skor" + sub(tglSesi), judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi itu, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
       f: x => x.skor == null ? "–" : `<b style="font-size:14px;color:${x.skor >= 5 ? "var(--merek-tua)" : "inherit"}">${angka(x.skor, 1)}%</b><span class="nama-kecil">${x.pmGap != null ? "+ pre-market" : "perk. gerak"}</span>`},
     {k: "nilai", label: "Value" + sub(kmrn), judul: "Close × volume hari bursa terakhir", f: x => usd(x.nilai)},
     {k: "rv", label: "Vol/MA5" + sub(kmrn), judul: "Volume hari bursa terakhir dibanding rata-rata 5 hari sebelumnya", f: x => tebal(x.rv, 2, y => angka(y, 1) + "×")},
     {k: "earnUrut", label: "Earnings" + sub(tglSesi), kiri: true, judul: "Laporan keuangan yang reaksinya jatuh di sesi malam ini", f: x => !x.earn ? `<span class="redup">–</span>` :
       x.earn.k === "malam" ? `<b style="color:var(--merek-tua)">malam ini</b>${x.earn.e.gerak_perkiraan ? `<span class="nama-kecil">Gerak Perk. ±${angka(x.earn.e.gerak_perkiraan, 1)}%</span>` : ""}`
                            : `<span class="redup">besok pagi</span>`},
+    ...(lampau ? [
+    {k: "nO", label: "Buka" + sub(pendek(sesi)), judul: "Harga buka sesi yang dipilih", f: x => x.nO == null ? "–" : angka(x.nO)},
+    {k: "nL", label: "Terendah" + sub(pendek(sesi)), f: x => x.nL == null ? "–" : `<span class="turun">${angka(x.nL)}</span>`},
+    {k: "nH", label: "Tertinggi" + sub(pendek(sesi)), f: x => x.nH == null ? "–" : `<span class="naik">${angka(x.nH)}</span>`},
+    {k: "nRng", label: "Rentang nyata" + sub(pendek(sesi)), judul: "(Tertinggi − Terendah) ÷ Buka — bandingkan dengan Skor", f: x => x.nRng == null ? "–" : `<b>${angka(x.nRng, 1)}%</b>`},
+    {k: "nNaik", label: "Naik maks" + sub(pendek(sesi)), judul: "Tertinggi dibanding harga buka", f: x => x.nNaik == null ? "–" : `<span class="naik">+${angka(x.nNaik, 1)}%</span>`},
+    {k: "ok", label: "Hasil" + sub(pendek(sesi)), judul: "BERHASIL = sempat naik ≥ 2% dari harga buka", f: x => x.ok == null ? "–" : x.ok ? `<span class="lbl Bagus">BERHASIL</span>` : `<span class="lbl Jelek">GAGAL</span>`, urut: x => x.ok == null ? -1 : x.ok ? 1 : 0},
+    ] : [
     {k: "pmGap", label: "PM Gap" + sub(tglPm), judul: "Harga pre-market dibanding close terakhir", f: x => tanda(x.pmGap)},
     {k: "pmVol", label: "PM Vol" + sub(tglPm), judul: "Volume pre-market (lembar)", f: x => x.pmVol == null ? "–" : ringkas(x.pmVol)},
-  ], b, {urut: "skor", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, OH.t.length - 10)], tAkhir)});
+    ]),
+  ], b, {urut: "skor", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, iS - 9)], lampau ? sesi : tAkhir)});
   gambarKB();
 }
 
