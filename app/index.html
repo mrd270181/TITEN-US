@@ -75,6 +75,7 @@ table.data td.kiri,table.data th.kiri{text-align:left}
 table.data tbody tr{cursor:pointer}
 table.data tbody tr:hover td{background:var(--surface-2)}
 .tkr{font-weight:700;color:var(--merek-tua)}
+.idx-l{font-size:9px;font-weight:700;letter-spacing:.02em;color:var(--teks-3);margin-left:5px;vertical-align:1px;white-space:nowrap}
 .nama-kecil{color:var(--teks-3);font-size:11px;display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .naik{color:var(--naik)}.turun{color:var(--turun)}.redup{color:var(--teks-3)}
 .lencana{display:inline-block;font-size:10px;font-weight:700;border:1px solid var(--garis-kuat);color:var(--teks-2);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
@@ -530,7 +531,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
       <ul>
         <li>Arti tiap kolom ada di tombol <b>ⓘ Cara membaca kolom</b> di atas tabel, dan contoh lengkapnya di artikel <b>Satuan angka &amp; cara membaca baris screener</b>.</li>
         <li>Klik judul kolom untuk mengurutkan (klik lagi untuk membalik). Klik baris untuk membuka emiten itu di <b>CARI</b>.</li>
-        <li>Lencana <b>DOW</b> di samping ticker = anggota Dow Jones. Kolom <b>LK</b> = label Kesimpulan LK; <b>Target Analis</b> = selisih target harga rata-rata analis terhadap close.</li>
+        <li>Tulisan kecil di samping ticker = indeks tempat emiten itu terdaftar: <b>S&amp;P</b> = S&amp;P 500, <b>NSDQ</b> = Nasdaq-100, <b>DOW</b> = Dow Jones 30 (bisa lebih dari satu). Kolom <b>LK</b> = label Kesimpulan LK; <b>Target Analis</b> = selisih target harga rata-rata analis terhadap close.</li>
       </ul>
       <h4>Contoh alur</h4>
       <ul><li>Pilih <b>Volume ≥ 2× MA5</b> → lihat yang %1H-nya hijau besar → klik barisnya → cek chart di CARI → cek alasannya (berita, earnings) di <b>REKOMENDASI</b>.</li></ul>
@@ -625,7 +626,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
         <li><b>Setelah lapor</b>, bandingkan Kejutan EPS dengan Reaksi dan Kejutan Gerak. Contoh: EPS +8% di atas perkiraan tapi harga −12% (2,4× gerak perkiraan) = guidance mengecewakan. Kejutan positif tapi harga turun biasanya berarti guidance (proyeksi ke depan) mengecewakan, atau harga sudah naik duluan.</li>
         <li>Pada <b>hari FOMC, CPI dan NFP</b>, seluruh pasar bisa bergerak tajam. Banyak trader menahan diri sampai data keluar.</li>
         <li>Musim laporan ramai pada akhir Jan–Feb, akhir Apr–Mei, akhir Jul–Agu, dan akhir Okt–Nov. Pada musim ini LK di TITEN US juga banyak berubah.</li>
-        <li>Lencana <b>DOW</b> di samping ticker = anggota indeks Dow Jones (30 emiten terbesar dan paling mapan).</li>
+        <li>Tulisan kecil <b>S&amp;P · NSDQ · DOW</b> di samping ticker = indeks tempat emiten itu terdaftar: S&amp;P 500, Nasdaq-100, Dow Jones 30 (30 emiten terbesar dan paling mapan). Bisa lebih dari satu.</li>
       </ul>
     </div></details>
 
@@ -752,6 +753,12 @@ const ER_PER_TICKER = {};
 const erBerikut = t => (ER_PER_TICKER[t] || []).find(e => e.tanggal >= HARI_INI);
 const erTerakhir = t => (ER_PER_TICKER[t] || []).filter(e => e.tanggal < HARI_INI).pop();
 const PER_TICKER = Object.fromEntries(R.map(r => [r.ticker, r]));
+// lencana kecil keanggotaan indeks: S&P · NSDQ · DOW
+function idxL(t){
+  const r = PER_TICKER[t]; if (!r) return "";
+  const a = [r.sp500 && "S&amp;P", r.ndx && "NSDQ", r.dow && "DOW"].filter(Boolean);
+  return a.length ? `<span class="idx-l">${a.join(" · ")}</span>` : "";
+}
 const EMITEN = {};
 async function muatEmiten(t){
   if (!EMITEN[t]) EMITEN[t] = await ambilJSON(`data/emiten/${encodeURIComponent(t)}.json?v=${MAN.versi}`);
@@ -873,7 +880,7 @@ function buatTabel(el, kolom, baris, opsi = {}){
 
 /* ================= SCREENER ================= */
 const kolomScreener = [
-  {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${r.dow ? '<span class="lencana">DOW</span>' : ""}<span class="nama-kecil">${esc(r.nama)}</span>`},
+  {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${idxL(r.ticker)}<span class="nama-kecil">${esc(r.nama)}</span>`},
   {k:"close", label:"Close", f:r => angka(r.close)},
   {k:"chg_1h", label:"%1H", judul:"Perubahan 1 hari", f:r => `<span class="${kelasArah(r.chg_1h)}">${persen(r.chg_1h)}</span>`},
   {k:"gap_open", label:"Gap", judul:"Gap open vs close kemarin", f:r => `<span class="${kelasArah(r.gap_open)}">${persen(r.gap_open)}</span>`},
@@ -951,7 +958,7 @@ elInput.onchange = buka;
 
 function kepalaHTML(t){
   const r = PER_TICKER[t];
-  const idx = [r.sp500 && "S&P 500", r.ndx && "Nasdaq-100", r.dow && "Dow 30"].filter(Boolean).map(x => `<span class="lencana">${x}</span>`).join("");
+  const idx = [r.sp500 && "S&amp;P", r.ndx && "NSDQ", r.dow && "DOW"].filter(Boolean).map(x => `<span class="lencana">${x}</span>`).join("");
   const eb = erBerikut(t), et = erTerakhir(t);
   const lencanaEr = eb ? `📅 Laporan earnings berikutnya: <b>${hariTgl(eb.tanggal)}</b> · ${eb.waktu_label}${eb.eps_perkiraan != null ? ` · EPS perkiraan $${angka(eb.eps_perkiraan)}` : ""}`
     : et && et.eps_aktual != null ? `📅 Lapor ${hariTgl(et.tanggal)}: EPS $${angka(et.eps_aktual)} vs perkiraan $${angka(et.eps_perkiraan)}${et.kejutan_persen != null ? ` (<span class="${kelasArah(et.kejutan_persen)}">${persen(et.kejutan_persen, 1)}</span>)` : ""}` : "";
@@ -1201,7 +1208,7 @@ function isiBanding(){
   document.getElementById("tombolTambah").onclick = tambah;
   document.getElementById("tambahBanding").onkeydown = e => { if (e.key === "Enter") tambah(); };
   const kolom = [
-    {k:"ticker", label:"Ticker", kiri:true, f:x => `<span class="tkr">${x.ticker}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
+    {k:"ticker", label:"Ticker", kiri:true, f:x => `<span class="tkr">${x.ticker}</span>${idxL(x.ticker)}<span class="nama-kecil">${esc(x.nama)}</span>`},
     {k:"kap_pasar", label:"Kap. Pasar", f:x => usd(x.kap_pasar)},
     {k:"per", label:"PER", f:x => angka(x.per, 1)}, {k:"pbv", label:"PBV", f:x => angka(x.pbv, 1)}, {k:"psr", label:"P/S", f:x => angka(x.psr, 1)},
     {k:"gpm", label:"GPM", f:x => persen(x.gpm, 1, false)}, {k:"npm", label:"NPM", f:x => persen(x.npm, 1, false)}, {k:"roe", label:"ROE", f:x => persen(x.roe, 1, false)},
@@ -1261,7 +1268,7 @@ function saringRek(){
   document.getElementById("rekJumlah").textContent = `${hasil.length} emiten`;
   const teksAnalis = {Bagus: "Positif", Sedang: "Netral", Jelek: "Negatif"};
   if (!tabelRek) tabelRek = buatTabel(document.getElementById("rekTabel"), [
-    {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${r.dow ? '<span class="lencana">DOW</span>' : ""}<span class="nama-kecil">${esc(r.nama)}</span>`},
+    {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${idxL(r.ticker)}<span class="nama-kecil">${esc(r.nama)}</span>`},
     {k:"skor_lk", label:"LK", f:r => r.label_lk ? lbl(r.label_lk, `${r.label_lk} ${Math.round(r.skor_lk)}`) : "–"},
     {k:"label_val", label:"Valuasi", f:r => r.label_val ? lbl(r.label_val, r.teks_val) : "–", urut:r => NILAI_LBL[r.label_val] ?? null},
     {k:"label_analis", label:"Analis", f:r => r.label_analis ? lbl(r.label_analis, teksAnalis[r.label_analis]) : "–", urut:r => NILAI_LBL[r.label_analis] ?? null},
@@ -1616,7 +1623,7 @@ function gambarNT(){
   if (!daftar.length) h += `<tr><td class="em kosong">Tidak ada emiten yang cocok</td>${kol.map(() => "<td></td><td></td>").join("")}</tr>`;
   for (const x of daftar){
     const [, hi, lo, c, v] = OH.d[x.t], n = x.n && (ntPilih.length || x.n.st >= ntMin) ? x.n : null;
-    let sel = `<td class="em"><span class="tkr">${x.t}</span>`;
+    let sel = `<td class="em"><span class="tkr">${x.t}</span>${idxL(x.t)}`;
     sel += `<span class="nama-kecil">${esc(x.nama)}</span>`;
     if (n){
       sel += `<span class="hv-bdg${turun ? " t" : ""}">${turun ? "▼" : "▲"} ${n.st} hari · ${ntPersen(n.tot)}</span>`;
@@ -1679,7 +1686,7 @@ function hitungPH(dariV, sampaiV){
 function lencanaLK(x){ return x.lk ? `<span class="lbl ${x.lk}" style="font-size:11px" title="Skor ${x.skor}">${x.lk}</span>` : `<span class="redup">–</span>`; }
 const kolomPH = rk => [
   {k: rk, label: "#", f: x => `<span class="redup">${x[rk]}</span>`},
-  {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
+  {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span>${idxL(x.t)}<span class="nama-kecil">${esc(x.nama)}</span>`},
   {k: "skor", label: "LK", kiri: true, judul: "Kesimpulan laporan keuangan (diurutkan menurut skor)", f: lencanaLK},
   {k: "pct", label: "%Harga", f: x => `<b class="${kelasArah(x.pct)}">${x.pct > 0 ? "▲ " : x.pct < 0 ? "▼ " : ""}${persen(x.pct, 1)}</b><span class="nama-kecil">${angka(x.awal)} → ${angka(x.akhir)}</span>`},
   {k: "avg", label: "Avg", judul: "Value ÷ Volume sepanjang rentang", f: x => angka(x.avg)},
@@ -1864,7 +1871,7 @@ function gambarSC(){
   const tglSesi = "sesi " + pendek(sesi), tglPm = pmAda ? `${pendek(sesi)} ${PM.waktu}` : "±20.00 WIB";
   const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
   buatTabel(document.getElementById("scTabel"), [
-    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
+    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span>${idxL(x.t)}<span class="nama-kecil">${esc(x.nama)}</span>`},
     {k: "c", label: "Close" + sub(kmrn), judul: "Harga penutupan hari bursa terakhir", f: x => angka(x.c)},
     {k: "chg", label: "%Hrg" + sub(kmrn), judul: "Perubahan close hari bursa terakhir", f: x => tanda(x.chg)},
     {k: "gap", label: "Gap" + sub(kmrn), judul: "Harga buka dibanding close sebelumnya, hari bursa terakhir", f: x => tanda(x.gap)},
@@ -1933,7 +1940,7 @@ function gambarKB(){
   const semua = rata(sesi, x => x.semua || 0), rng = rata(baris, x => x.nyata);
   buatTabel(el, [
     {k: "tgl", label: "Sesi", kiri: true, f: x => `<b>${hariTgl(x.tgl)}</b>`, urut: x => x.tgl + String(99 - x.rank).padStart(2, "0")},
-    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span> <span class="redup" style="font-size:11px">#${x.rank}</span>`},
+    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span>${idxL(x.t)} <span class="redup" style="font-size:11px">#${x.rank}</span>`},
     {k: "skor", label: "Skor", judul: "Skor pagi itu (perkiraan rentang)", f: x => angka(x.skor, 1) + "%"},
     {k: "o", label: "Buka", f: x => angka(x.o)},
     {k: "l", label: "Terendah", f: x => `<span class="turun">${angka(x.l)}</span>`},
@@ -2072,7 +2079,7 @@ function hitungAnalisa(){
   if (anTicker) tampilDetail(anTicker);
 }
 const kolomAnalisa = [
-  {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${r.dow ? '<span class="lencana">DOW</span>' : ""}<span class="nama-kecil">${esc(r.nama)}</span>`},
+  {k:"ticker", label:"Ticker", kiri:true, f:r => `<span class="tkr">${r.ticker}</span>${idxL(r.ticker)}<span class="nama-kecil">${esc(r.nama)}</span>`},
   {k:"ubah", label:"%Ubah", f:r => `<b class="${kelasArah(r.ubah)}">${persen(r.ubah)}</b>`},
   {k:"awal", label:"Awal", judul:"Close hari bursa sebelum hari pertama rentang", f:r => angka(r.awal)},
   {k:"akhir", label:"Akhir", judul:"Close hari terakhir rentang", f:r => angka(r.akhir)},
@@ -2184,7 +2191,7 @@ function tampilKal(){
   if (kalMode === "earnings") saringKal(); else isiMakro();
 }
 const kolomKal = [
-  {k:"ticker", label:"Ticker", kiri:true, f:e => `<span class="tkr">${e.ticker}</span>${e.dow ? '<span class="lencana">DOW</span>' : ""}<span class="nama-kecil">${esc(e.nama)}</span>`},
+  {k:"ticker", label:"Ticker", kiri:true, f:e => `<span class="tkr">${e.ticker}</span>${idxL(e.ticker)}<span class="nama-kecil">${esc(e.nama)}</span>`},
   {k:"tanggal", label:"Tanggal", kiri:true, judul:"Tanggal laporan (waktu New York)", f:e => `<b>${hariTgl(e.tanggal)}${e.tanggal.slice(0, 4) !== HARI_INI.slice(0, 4) ? " " + e.tanggal.slice(0, 4) : ""}</b>`},
   {k:"waktu", label:"Waktu (WIB)", kiri:true, f:e => `<span style="white-space:normal">${e.waktu_label}</span>`},
   {k:"eps_perkiraan", label:"EPS Perk.", judul:"Perkiraan analis, USD per saham", f:e => e.eps_perkiraan == null ? "–" : (e.eps_perkiraan < 0 ? "−$" + angka(-e.eps_perkiraan) : "$" + angka(e.eps_perkiraan))},
