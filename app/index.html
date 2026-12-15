@@ -377,12 +377,13 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
       <div class="bungkus-tabel" style="max-height:72vh"><table class="data" id="scTabel"></table></div>
       <details class="panduan"><summary>Cara membaca SCALPING</summary><dl>
         <dt>Untuk apa</dt><dd>Memilih saham yang <b>besok (sesi malam ini WIB) kemungkinan bergerak jauh dan ramai</b> — bahan scalping. Daftar ini menebak <b>besarnya</b> gerakan, bukan arahnya; arah ditentukan saat sesi berjalan dari chart real-time.</dd>
+        <dt>Skor</dt><dd>Perkiraan seberapa jauh harga bergerak (tertinggi − terendah) di sesi malam ini, dalam persen — bukan arah. Dihitung dari ATR%, rentang, %Hrg dan gap hari bursa terakhir; setelah ±20.45 WIB ikut memakai <b>PM Gap</b> (tertulis "+ pre-market"). Diuji pada data 2026: 10% saham dengan skor tertinggi rata-rata benar-benar bergerak ±6%, yang terendah ±1,8% (rata-rata semua 2,8%). Tebal kalau ≥ 5%.</dd>
         <dt>ATR% (14 hari)</dt><dd>Rata-rata rentang harian (tertinggi − terendah) 14 hari bursa terakhir, dalam persen. Penebak terkuat rentang besok: dari ±270 ribu hari bursa, 10% saham dengan ATR% tertinggi besoknya bergerak rata-rata 5,4%, yang terendah hanya 1,7% (rata-rata semua 2,8%).</dd>
         <dt>Rentang · %Hrg · Gap</dt><dd>Hari bursa terakhir: rentang tertinggi−terendah, perubahan close, dan harga buka dibanding close sebelumnya. Yang kemarin bergerak besar (naik ATAU turun) besoknya rata-rata bergerak 4,6% lawan 2,4% untuk yang diam.</dd>
         <dt>Value · Vol/MA5</dt><dd>Nilai transaksi (close × volume) dan volume dibanding rata-rata 5 hari sebelumnya. Value tinggi = selisih harga beli–jual tipis, penting untuk scalping; patokan kasar ≥ $100 Jt per hari.</dd>
         <dt>Earnings</dt><dd><b>Malam ini</b> = laporan keluar tepat sebelum sesi malam ini (sebelum bursa buka hari ini, atau setelah tutup sesi kemarin), jadi reaksinya terjadi di sesi malam ini, beserta Gerak Perk.-nya. <b>Besok pagi</b> = lapor setelah sesi malam ini tutup — hati-hati menahan posisi.</dd>
         <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.45 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
-        <dt>Urutan</dt><dd>Bawaan menurut ATR%. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
+        <dt>Urutan</dt><dd>Bawaan menurut Skor. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
       </dl></details>
     </div>
   </section>
@@ -1820,8 +1821,20 @@ function barisSC(){
       atr: na >= 10 ? ja / na : null, nilai: c[iS] * v[iS], rv: n5 >= 4 ? v[iS] / (j5 / n5) : null,
       earn: earn[r.ticker] || null, earnUrut: earn[r.ticker] ? (earn[r.ticker].k === "malam" ? 2 : 1) : 0,
       pmGap: pm ? pm[1] : null, pmVol: pm ? pm[2] : null});
+    const x = hasil[hasil.length - 1];
+    x.skor = skorSC(x);
   }
   return {hasil, tAkhir, sesi, pmAda: !!pmOk};
+}
+/* SKOR = perkiraan rentang gerak (tertinggi−terendah, % dari harga buka) di sesi malam ini.
+   Regresi dilatih pada data 2025, diuji pada 2026 (518 emiten, ±274 ribu hari bursa):
+   tanpa pre-market korelasi 0,63; dengan gap sesi itu sendiri (diwakili PM Gap) 0,67. */
+function skorSC(x){
+  if (x.atr == null || x.rng == null) return null;
+  const a = Math.abs, gk = a(x.gap ?? 0), ck = a(x.chg);
+  return x.pmGap != null
+    ? 0.442 + 0.356 * x.atr + 0.373 * x.rng - 0.126 * ck + 0.181 * gk + 0.429 * a(x.pmGap)
+    : 0.414 + 0.436 * x.atr + 0.421 * x.rng - 0.132 * ck + 0.200 * gk;
 }
 function gambarSC(){
   const {hasil, tAkhir, sesi, pmAda} = barisSC(), q = document.getElementById("scCari").value;
@@ -1838,6 +1851,8 @@ function gambarSC(){
   const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
   buatTabel(document.getElementById("scTabel"), [
     {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
+    {k: "skor", label: "Skor", judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi malam ini, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
+      f: x => x.skor == null ? "–" : `<b style="font-size:14px;color:${x.skor >= 5 ? "var(--merek-tua)" : "inherit"}">${angka(x.skor, 1)}%</b><span class="nama-kecil">${x.pmGap != null ? "+ pre-market" : "perk. gerak"}</span>`},
     {k: "c", label: "Close", f: x => angka(x.c)},
     {k: "chg", label: "%Hrg", f: x => tanda(x.chg)},
     {k: "gap", label: "Gap", f: x => tanda(x.gap)},
@@ -1850,7 +1865,7 @@ function gambarSC(){
                            : `<span class="redup">besok pagi</span>`},
     {k: "pmGap", label: "PM Gap", judul: "Harga pre-market dibanding close terakhir", f: x => tanda(x.pmGap)},
     {k: "pmVol", label: "PM Vol", judul: "Volume pre-market (lembar)", f: x => x.pmVol == null ? "–" : ringkas(x.pmVol)},
-  ], b, {urut: "atr", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, OH.t.length - 10)], tAkhir)});
+  ], b, {urut: "skor", arah: -1, klik: t => bukaRekRentang(t, OH.t[Math.max(0, OH.t.length - 10)], tAkhir)});
 }
 
 /* ---------- tabel harian REKOMENDASI (seperti TITEN, tanpa net foreign) ---------- */
