@@ -1,0 +1,44 @@
+name: Pre-market TITEN US
+
+# Dipicu cron-job.org ("TITEN US malam", Senin–Jumat ±20.00 & 20.50 WIB) lewat workflow_dispatch.
+# Jadwal GitHub di bawah hanya cadangan (sering telat).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "5 13 * * 1-5"    # 20.05 WIB
+
+concurrency:
+  group: perbarui-data
+  cancel-in-progress: false
+
+jobs:
+  premarket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Ambil situs terakhir (cabang gh-pages)
+        run: |
+          git fetch --depth 1 origin gh-pages
+          git worktree add situs FETCH_HEAD
+      - name: Ambil harga pre-market
+        run: python pipeline/premarket.py situs
+      - name: Terbitkan
+        run: |
+          cd situs
+          if [ -n "$(git status --porcelain data/premarket.json)" ]; then
+            git add data/premarket.json
+            git -c user.name="titen-us-bot" -c user.email="titen-us-bot@users.noreply.github.com" \
+                commit -q -m "Pre-market $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:gh-pages
+          else
+            echo "tidak ada perubahan"
+          fi
