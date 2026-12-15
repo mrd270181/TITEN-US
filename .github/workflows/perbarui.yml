@@ -79,3 +79,27 @@ jobs:
           git -c user.name="titen-us-bot" -c user.email="titen-us-bot@users.noreply.github.com" \
               commit -q -m "Data $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Terbitkan aplikasi saja (data dilewati, tapi app/ berubah)
+        if: hashFiles('situs/LEWATI') != '' && github.event_name == 'push'
+        run: |
+          # data tidak diterbitkan (sudah terbaru / Yahoo belum lengkap), tapi perubahan tampilan tetap dipasang
+          python3 - <<'PY'
+          import os, shutil, sys
+          sys.path.insert(0, "pipeline")
+          from jalankan import versi_app, AKAR
+          v = versi_app()
+          for f in os.listdir(os.path.join(AKAR, "app")):
+              src = os.path.join(AKAR, "app", f)
+              if f == "index.html":
+                  open(os.path.join("lama", f), "w", encoding="utf-8").write(open(src, encoding="utf-8").read().replace("__VERSI_APP__", v))
+              else:
+                  shutil.copy2(src, "lama")
+          print("versi aplikasi:", v)
+          PY
+          cd lama
+          git add -A
+          if git diff --cached --quiet; then echo "aplikasi tidak berubah"; exit 0; fi
+          git -c user.name="titen-us-bot" -c user.email="titen-us-bot@users.noreply.github.com" \
+              commit -q -m "Aplikasi $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:gh-pages
