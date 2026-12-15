@@ -16,7 +16,10 @@ UKURAN = 100
 def main(situs):
     data = os.path.join(situs, "data")
     ohlc = json.load(open(os.path.join(data, "harga-ohlc.json"), encoding="utf-8"))
-    hari_ini = datetime.now(NY).date()
+    kini = datetime.now(NY)
+    hari_ini = kini.date()
+    if not (4 * 60 <= kini.hour * 60 + kini.minute < 9 * 60 + 30) or kini.weekday() >= 5:
+        print(f"New York {kini:%a %H:%M} - di luar jam pre-market (04.00–09.30), dilewati"); return
     if ohlc["t"][-1] >= hari_ini.isoformat():
         print(f"data harian sudah sampai {ohlc['t'][-1]} - bukan waktu pre-market, dilewati"); return
     close = {t: next((x for x in reversed(d[3]) if x is not None), None) for t, d in ohlc["d"].items()}

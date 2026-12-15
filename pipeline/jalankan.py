@@ -2,7 +2,7 @@
 #   harian   : harga terbaru -> ringkasan -> ekspor data aplikasi   (memakai state laporan keuangan terakhir)
 #   mingguan : daftar emiten + laporan keuangan SEC, lalu langkah harian
 # Pakai: python pipeline/jalankan.py --mode harian --lama <folder situs lama> --keluar <folder situs baru>
-import argparse, os, shutil, sys, time
+import argparse, json, os, shutil, sys, time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import duckdb
@@ -102,6 +102,16 @@ def harian(con, keluar, info, lama=None):
     if kosong:
         print(f"   tanpa harga: {', '.join(kosong)}")
     batas = tentukan_batas(con)
+    # pengaman: Yahoo kadang sesaat memberi data yang belum memuat hari terakhir. Jangan pernah
+    # menerbitkan data yang LEBIH LAMA dari situs yang sedang tayang (15 Des 2026 sempat mundur ke 11 Des).
+    try:
+        b_lama = json.load(open(os.path.join(lama, "data", "manifest.json"), encoding="utf-8")).get("batas", "") if lama else ""
+    except Exception:
+        b_lama = ""
+    if b_lama and str(batas) < b_lama:
+        print(f"PERINGATAN: harga dari Yahoo hanya sampai {batas}, situs sudah per {b_lama} - situs lama dipertahankan")
+        open(os.path.join(keluar, "LEWATI"), "w").close()
+        return False
     ringkasan.hitung(con, batas)
     # kartu rekomendasi (LK, valuasi, analis, berita) - gagal tidak menggagalkan pembaruan
     for k, tipe in (("skor_lk", "DOUBLE"), ("label_lk", "VARCHAR"), ("label_val", "VARCHAR"), ("teks_val", "VARCHAR"),
@@ -176,7 +186,8 @@ def main():
         k, tg = m_lama.get("kurs_usd_idr"), m_lama.get("kurs_tanggal")
         print(f"PERINGATAN: kurs gagal diambil ({e}) - pakai kurs terakhir {k} ({tg})")
     simpan_state(con, os.path.join(a.keluar, "state"))
-    harian(con, a.keluar, {**info, "mode": mode, "kurs_usd_idr": k, "kurs_tanggal": tg}, a.lama)
+    if harian(con, a.keluar, {**info, "mode": mode, "kurs_usd_idr": k, "kurs_tanggal": tg}, a.lama) is False:
+        return
 
     # kalender earnings + makro (gagal tidak menggagalkan pembaruan)
     try:
