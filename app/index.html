@@ -1851,13 +1851,13 @@ function gambarSC(){
   const tebal = (x, batas, f) => x == null ? "–" : `<span style="${x >= batas ? "font-weight:800;color:var(--merek-tua)" : ""}">${f(x)}</span>`;
   buatTabel(document.getElementById("scTabel"), [
     {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span><span class="nama-kecil">${esc(x.nama)}</span>`},
-    {k: "skor", label: "Skor", judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi malam ini, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
-      f: x => x.skor == null ? "–" : `<b style="font-size:14px;color:${x.skor >= 5 ? "var(--merek-tua)" : "inherit"}">${angka(x.skor, 1)}%</b><span class="nama-kecil">${x.pmGap != null ? "+ pre-market" : "perk. gerak"}</span>`},
     {k: "c", label: "Close", f: x => angka(x.c)},
     {k: "chg", label: "%Hrg", f: x => tanda(x.chg)},
     {k: "gap", label: "Gap", f: x => tanda(x.gap)},
     {k: "rng", label: "Rentang", judul: "Tertinggi − terendah hari bursa terakhir, % dari close sebelumnya", f: x => tebal(x.rng, 5, y => angka(y, 1) + "%")},
     {k: "atr", label: "ATR% 14", judul: "Rata-rata rentang harian 14 hari bursa terakhir — penebak terkuat rentang besok", f: x => tebal(x.atr, 4, y => angka(y, 1) + "%")},
+    {k: "skor", label: "Skor", judul: "Perkiraan rentang gerak (tertinggi−terendah) di sesi malam ini, dalam %. Setelah data pre-market masuk, ikut memakai PM Gap.",
+      f: x => x.skor == null ? "–" : `<b style="font-size:14px;color:${x.skor >= 5 ? "var(--merek-tua)" : "inherit"}">${angka(x.skor, 1)}%</b><span class="nama-kecil">${x.pmGap != null ? "+ pre-market" : "perk. gerak"}</span>`},
     {k: "nilai", label: "Value", f: x => usd(x.nilai)},
     {k: "rv", label: "Vol/MA5", f: x => tebal(x.rv, 2, y => angka(y, 1) + "×")},
     {k: "earnUrut", label: "Earnings", kiri: true, judul: "Laporan keuangan yang reaksinya jatuh di sesi malam ini", f: x => !x.earn ? `<span class="redup">–</span>` :
