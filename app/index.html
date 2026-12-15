@@ -380,9 +380,10 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
       <div class="bungkus-tabel" style="max-height:72vh"><table class="data" id="scTabel"></table></div>
       <div class="kartu" style="margin-top:12px">
         <div class="label-kecil" style="margin-top:0">Tingkat keberhasilan Skor · uji ulang sesi-sesi terakhir</div>
-        <p class="redup" style="font-size:12px;margin:4px 0 8px">Untuk tiap sesi: skor dihitung hanya dari data <b>sebelum</b> sesi itu (seperti yang Anda lihat pagi harinya, tanpa pre-market), dipakai saringan yang sedang aktif di atas, lalu diambil <b>10 saham skor tertinggi</b> dan dibandingkan dengan gerak yang benar-benar terjadi di sesi itu.</p>
+        <p class="redup" style="font-size:12px;margin:4px 0 8px">Untuk tiap sesi: skor dihitung hanya dari data <b>sebelum</b> sesi itu (seperti yang Anda lihat pagi harinya, tanpa pre-market), dipakai saringan yang sedang aktif di atas, lalu semua kandidat diurutkan menurut skor (<b>#1–#10 = Top 10</b>) dan dibandingkan dengan gerak yang benar-benar terjadi di sesi itu.</p>
         <div class="ringkas-an" id="kbRingkas" style="margin-bottom:8px"></div>
         <div class="baris-kontrol" style="margin-bottom:8px;flex-wrap:wrap;gap:8px"><label class="redup">Sesi <select class="kotak" id="kbSesi"><option value="">Semua sesi</option></select></label>
+          <div class="rel" id="kbChip" style="margin:0"></div>
           <span class="redup" style="font-size:12px"><span class="lbl Bagus">BERHASIL</span> = sempat naik ≥ 2% dari harga buka (beli di harga buka, bisa jual untung 2%).</span></div>
         <div class="bungkus-tabel" style="max-height:60vh;min-height:0"><table class="data" id="kbTabel"></table></div>
       </div>
@@ -394,7 +395,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
         <dt>Value · Vol/MA5</dt><dd>Nilai transaksi (close × volume) dan volume dibanding rata-rata 5 hari sebelumnya. Value tinggi = selisih harga beli–jual tipis, penting untuk scalping; patokan kasar ≥ $100 Jt per hari.</dd>
         <dt>Earnings</dt><dd><b>Malam ini</b> = laporan keluar tepat sebelum sesi malam ini (sebelum bursa buka hari ini, atau setelah tutup sesi kemarin), jadi reaksinya terjadi di sesi malam ini, beserta Gerak Perk.-nya. <b>Besok pagi</b> = lapor setelah sesi malam ini tutup — hati-hati menahan posisi.</dd>
         <dt>Pre-market</dt><dd>Gap dan volume pre-market (16.00–21.30 WIB). Diperbarui sekitar 20.00 dan 20.50 WIB pada hari bursa; sebelum itu kolomnya kosong. Saham yang sudah melompat ±3% atau lebih di pre-market dengan volume besar biasanya paling ramai di awal sesi.</dd>
-        <dt>Tingkat keberhasilan</dt><dd>Tabel di bawah: tiap baris = satu dari 10 saham skor tertinggi pada sesi itu, dengan harga Buka, Terendah, Tertinggi, Tutup. <b>BERHASIL</b> = harga sempat naik minimal 2% dari harga buka — kalau dibeli di harga buka, ada kesempatan jual untung 2% (di atas biaya Gotrade ±0,7%). <b>GAGAL</b> = tidak pernah naik 2%. <b>Semua emiten</b> = pembanding rentang rata-rata seluruh 518 emiten. Pilih satu sesi di kotak <i>Sesi</i> untuk melihat hari tertentu saja.</dd>
+        <dt>Tingkat keberhasilan</dt><dd>Tabel di bawah: tiap baris = satu kandidat pada sesi itu (Peringkat #1–#10 = Top 10; pilih <i>Top 10 saja</i> untuk menyembunyikan sisanya), dengan harga Buka, Terendah, Tertinggi, Tutup. <b>BERHASIL</b> = harga sempat naik minimal 2% dari harga buka — kalau dibeli di harga buka, ada kesempatan jual untung 2% (di atas biaya Gotrade ±0,7%). <b>GAGAL</b> = tidak pernah naik 2%. <b>Semua emiten</b> = pembanding rentang rata-rata seluruh 518 emiten. Pilih satu sesi di kotak <i>Sesi</i> untuk melihat hari tertentu saja.</dd>
         <dt>Urutan</dt><dd>Bawaan menurut Skor. Ketuk judul kolom untuk mengurutkan menurut kolom lain; ketuk baris untuk membuka REKOMENDASI emiten itu.</dd>
       </dl></details>
     </div>
@@ -1942,27 +1943,33 @@ function ujiSC(){
     hasil.push({_id: T[i], tgl: T[i], jml: top.length, skor: rata(x => x.skor), nyata: rata(x => x.nyata), semua: nRng ? sRng / nRng : null,
       kena3: hit(x => x.nyata >= 3), naik2: hit(x => x.naik >= 2), turun2: hit(x => x.turun >= 2),
       salahSatu: hit(x => x.naik >= 2 || x.turun >= 2), terbaik, daftar: top.map(x => x.t).join(", "),
-      top: top.map((x, r) => ({_id: T[i] + x.t, tgl: T[i], t: x.t, rank: r + 1, skor: x.skor, o: OH.d[x.t][0][i], h: OH.d[x.t][1][i], l: OH.d[x.t][2][i], c: OH.d[x.t][3][i],
+      semuaK: kand.map((x, r) => ({_id: T[i] + x.t, tgl: T[i], t: x.t, rank: r + 1, skor: x.skor, o: OH.d[x.t][0][i], h: OH.d[x.t][1][i], l: OH.d[x.t][2][i], c: OH.d[x.t][3][i],
         nyata: x.nyata, naik: x.naik, turun: x.turun, ok: x.naik >= 2}))});
+    hasil[hasil.length - 1].top = hasil[hasil.length - 1].semuaK.slice(0, KB_TOP);
   }
   return hasil;
 }
-let kbSesi = "";
+let kbSesi = null, kbMode = "semua";   // null = belum dipilih -> sesi terbaru
 function gambarKB(){
   const b = ujiSC(), el = document.getElementById("kbTabel"), pil = document.getElementById("kbSesi");
   if (!b.length){ el.innerHTML = `<tbody><tr><td class="kosong kiri">Belum cukup data.</td></tr></tbody>`; document.getElementById("kbRingkas").innerHTML = ""; return; }
   if (!pil.dataset.isi){
     pil.dataset.isi = 1;
     pil.onchange = () => { kbSesi = pil.value; gambarKB(); };
+    buatChip(document.getElementById("kbChip"), [["semua", "Semua kandidat"], ["top", "Top 10 saja"]], kbMode, m => { kbMode = m; gambarKB(); });
   }
+  if (kbSesi === null) kbSesi = b[b.length - 1].tgl;
   pil.innerHTML = `<option value="">Semua sesi (${b.length})</option>` + b.slice().reverse().map(x => `<option value="${x.tgl}">${hariTgl(x.tgl)}</option>`).join("");
   pil.value = b.some(x => x.tgl === kbSesi) ? kbSesi : "";
-  const sesi = b.filter(x => !pil.value || x.tgl === pil.value), baris = sesi.flatMap(x => x.top);
+  const sesi = b.filter(x => !pil.value || x.tgl === pil.value), baris = sesi.flatMap(x => kbMode === "top" ? x.top : x.semuaK);
   const rata = (a, f) => a.reduce((s, x) => s + f(x), 0) / a.length, nOk = baris.filter(x => x.ok).length;
-  const semua = rata(sesi, x => x.semua || 0), rng = rata(baris, x => x.nyata);
+  const top = sesi.flatMap(x => x.top), nOkTop = top.filter(x => x.ok).length;
+  const semK = sesi.flatMap(x => x.semuaK), nOkSem = semK.filter(x => x.ok).length;
+  const semua = rata(sesi, x => x.semua || 0), rng = rata(top, x => x.nyata);
   buatTabel(el, [
-    {k: "tgl", label: "Sesi", kiri: true, f: x => `<b>${hariTgl(x.tgl)}</b>`, urut: x => x.tgl + String(99 - x.rank).padStart(2, "0")},
-    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span>${idxL(x.t)} <span class="redup" style="font-size:11px">#${x.rank}</span>`},
+    {k: "tgl", label: "Sesi", kiri: true, f: x => `<b>${hariTgl(x.tgl)}</b>`, urut: x => x.tgl + String(9999 - x.rank).padStart(4, "0")},
+    {k: "rank", label: "Peringkat", judul: "Urutan Skor di sesi itu (#1 = skor tertinggi)", f: x => x.rank <= KB_TOP ? `<b style="color:var(--merek-tua)">#${x.rank}</b>` : `<span class="redup">#${x.rank}</span>`},
+    {k: "t", label: "Emiten", kiri: true, f: x => `<span class="tkr">${x.t}</span>${idxL(x.t)}`},
     {k: "skor", label: "Skor", judul: "Skor pagi itu (perkiraan rentang)", f: x => angka(x.skor, 1) + "%"},
     {k: "o", label: "Buka", f: x => angka(x.o)},
     {k: "l", label: "Terendah", f: x => `<span class="turun">${angka(x.l)}</span>`},
@@ -1973,16 +1980,17 @@ function gambarKB(){
     {k: "nyata", label: "Rentang", judul: "(Tertinggi − Terendah) ÷ Buka", f: x => `<b>${angka(x.nyata, 1)}%</b>`},
     {k: "ok", label: "Hasil", judul: "BERHASIL = sempat naik ≥ 2% dari harga buka", f: x => x.ok ? `<span class="lbl Bagus">BERHASIL</span>` : `<span class="lbl Jelek">GAGAL</span>`, urut: x => x.ok ? 1 : 0},
   ], baris, {urut: "tgl", arah: -1, kaki: () =>
-    `<td class="kiri">${sesi.length} sesi</td><td class="kiri">${baris.length} saham</td><td>${angka(rata(baris, x => x.skor), 1)}%</td><td></td><td></td><td></td><td></td>` +
-    `<td class="naik">+${angka(rata(baris, x => x.naik), 1)}%</td><td class="turun">−${angka(rata(baris, x => x.turun), 1)}%</td><td><b>${angka(rng, 1)}%</b></td>` +
+    `<td class="kiri">${sesi.length} sesi</td><td></td><td class="kiri">${baris.length} saham</td><td>${angka(rata(baris, x => x.skor), 1)}%</td><td></td><td></td><td></td><td></td>` +
+    `<td class="naik">+${angka(rata(baris, x => x.naik), 1)}%</td><td class="turun">−${angka(rata(baris, x => x.turun), 1)}%</td><td><b>${angka(rata(baris, x => x.nyata), 1)}%</b></td>` +
     `<td><span class="lbl Bagus">${nOk}/${baris.length}</span></td>`});
   el.querySelectorAll("tbody tr").forEach(tr => tr.style.cursor = "default");
   document.getElementById("kbRingkas").innerHTML = `
-    <div class="sel"><span class="k">Berhasil</span><span class="besar angka naik">${Math.round(100 * nOk / baris.length)}%</span><span class="redup" style="font-size:12px">${nOk} dari ${baris.length}</span></div>
+    <div class="sel"><span class="k">Berhasil · Top 10</span><span class="besar angka naik">${Math.round(100 * nOkTop / top.length)}%</span><span class="redup" style="font-size:12px">${nOkTop} dari ${top.length}</span></div>
+    <div class="sel"><span class="k">Berhasil · semua kandidat</span><span class="besar angka">${Math.round(100 * nOkSem / semK.length)}%</span><span class="redup" style="font-size:12px">${nOkSem} dari ${semK.length}</span></div>
     <div class="sel"><span class="k">Rentang Top 10</span><span class="besar angka">${angka(rng, 1)}%</span></div>
     <div class="sel"><span class="k">Semua emiten</span><span class="besar angka">${angka(semua, 1)}%</span></div>
     <div class="sel"><span class="k">Lebih liar</span><span class="besar angka">${angka(rng / semua, 1)}×</span></div>
-    <div class="sel"><span class="k">Rentang ≥ 3%</span><span class="besar angka">${Math.round(100 * baris.filter(x => x.nyata >= 3).length / baris.length)}%</span></div>`;
+`;
 }
 
 /* ---------- tabel harian REKOMENDASI (seperti TITEN, tanpa net foreign) ---------- */
