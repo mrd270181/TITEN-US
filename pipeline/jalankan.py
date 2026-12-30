@@ -94,9 +94,23 @@ def tentukan_batas(con):
     return akhir
 
 
+KRIPTO = [("BTC-USD", "Bitcoin", "Kripto")]   # ikut tabel seperti emiten (tanpa laporan keuangan)
+
+
 def harian(con, keluar, info, lama=None):
+    for t, nama, sektor in KRIPTO:
+        if not con.execute("SELECT 1 FROM emiten WHERE ticker = ?", [t]).fetchone():
+            con.execute("INSERT INTO emiten VALUES (?,?,?,FALSE,FALSE,FALSE)", [t, nama, sektor])
     tickers = [r[0] for r in con.execute("SELECT ticker FROM emiten ORDER BY 1").fetchall()]
     kosong = harga.tarik(con, tickers)
+    # kripto diperdagangkan 7 hari: simpan hanya tanggal bursa saham (supaya tanggal & %1H sejajar dengan saham),
+    # dan volume Yahoo untuk kripto dalam USD -> ubah ke jumlah koin
+    kr = [t for t, _, _ in KRIPTO]
+    if kr:
+        ph = ",".join("?" * len(kr))
+        con.execute(f"""DELETE FROM harga WHERE ticker IN ({ph}) AND tanggal NOT IN
+                        (SELECT DISTINCT tanggal FROM harga WHERE ticker NOT IN ({ph}))""", kr + kr)
+        con.execute(f"UPDATE harga SET volume = CAST(volume / NULLIF(close, 0) AS BIGINT) WHERE ticker IN ({ph})", kr)
     if len(kosong) > 0.2 * len(tickers):
         sys.exit(f"GAGAL: {len(kosong)} dari {len(tickers)} emiten tanpa harga (Yahoo menolak?). Situs lama dipertahankan.")
     if kosong:
