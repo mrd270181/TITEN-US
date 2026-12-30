@@ -136,10 +136,6 @@ def harian(con, keluar, info, lama=None):
         kripto.tulis(keluar)
     except Exception as e:
         print(f"PERINGATAN: data kripto gagal ({e})")
-        for f in ("kripto.json", os.path.join("emiten", "BTC-USD.json")):     # pakai salinan terakhir
-            src = os.path.join(lama or "", "data", f)
-            if lama and os.path.exists(src):
-                shutil.copy2(src, os.path.join(keluar, "data", f))
 
 
 def sesi_final_terakhir():
