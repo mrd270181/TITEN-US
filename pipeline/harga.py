@@ -96,3 +96,17 @@ def kurs_usd_idr():
     if not 1000 < k < 100000:
         raise RuntimeError(f"kurs tidak masuk akal: {k}")
     return round(k, 2), b["tanggal"].isoformat()
+
+
+def btc_usd():
+    """Harga Bitcoin (BTC-USD) penutupan terakhir dari Yahoo -> (harga, %perubahan 1 hari, 'YYYY-MM-DD')."""
+    akhir = (date.today() + timedelta(days=1)).isoformat()
+    mulai = (date.today() - timedelta(days=10)).isoformat()
+    d = unduh(["BTC-USD"], mulai, akhir, paralel=False)
+    if d.empty or len(d) < 2:
+        raise RuntimeError("BTC-USD kosong")
+    d = d.sort_values("tanggal")
+    c, c0 = float(d.iloc[-1]["close"]), float(d.iloc[-2]["close"])
+    if not 1000 < c < 10_000_000:
+        raise RuntimeError(f"harga BTC tidak masuk akal: {c}")
+    return round(c, 2), round(100 * (c / c0 - 1), 2), d.iloc[-1]["tanggal"].isoformat()

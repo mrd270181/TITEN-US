@@ -26,6 +26,8 @@ header.atas .logo{font-weight:800;letter-spacing:.04em;white-space:nowrap}
 header.atas .logo span{color:#ffd9c7}
 header.atas .logo small{display:block;font-size:10px;font-weight:600;letter-spacing:0;opacity:.8;margin-top:-1px}
 header.atas .ket{color:rgba(255,255,255,.82);font-size:12px;margin-left:auto;text-align:right;line-height:1.3}
+.btc{display:inline-flex;align-items:baseline;gap:6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btc b{font-size:13px}.btc .n{color:#9ff0c0;font-weight:700}.btc .t{color:#ffb4b4;font-weight:700}.btc .r{color:rgba(255,255,255,.75);font-size:11px}
 .ikon-tombol{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
 main{max-width:1180px;margin:0 auto;padding:12px 16px}
 nav.bawah{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#2e1a5c;border-top:3px solid #f26a2e;padding-bottom:env(safe-area-inset-bottom)}
@@ -196,7 +198,9 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
   .bungkus-tabel{max-height:calc(100vh - 330px)}
   input.kotak{width:130px}
   header.atas .ket{display:none}
+  header.atas{flex-wrap:wrap;row-gap:6px}
   .ikon-tombol{margin-left:auto}
+  .btc{order:9;flex-basis:100%;justify-content:center;padding:4px 9px}
 }
 </style>
 </head>
@@ -205,6 +209,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
   <div class="logo">TITEN <span>US</span><small id="versiApp" title="Versi aplikasi: tanggal perubahan terakhir dan urutannya hari itu">v__VERSI_APP__</small></div>
   <button class="ikon-tombol" id="tombolTema" title="Ganti tema terang/gelap">◐ Tema</button>
   <button class="ikon-tombol" id="tombolMata" title="Tampilkan nilai dalam USD atau Rupiah">$ → Rp</button>
+  <a class="btc" id="btcPill" href="https://www.coingecko.com/id/koin_koin/bitcoin" target="_blank" rel="noopener" title="Harga Bitcoin" hidden></a>
   <div class="ket" id="ketData"></div>
 </header>
 
@@ -808,6 +813,30 @@ function tulisStatus(){
     (MATA === "IDR" ? " · nilai dalam <b>Rupiah</b>, harga per lembar tetap USD" : " · semua nilai dalam <b>USD</b>") + (navigator.onLine === false ? " · <b>offline</b>" : "");
 }
 tulisStatus();
+
+/* ---------------- harga Bitcoin (langsung dari CoinGecko, cadangan: data harian) ---------------- */
+function gambarBTC(b){
+  const el = document.getElementById("btcPill");
+  if (!b || !(b.usd > 0)) return;
+  const ch = b.chg, kls = ch == null ? "" : ch >= 0 ? "n" : "t";
+  el.innerHTML = `<span>₿</span><b>$${angka(b.usd, 0)}</b>` + (ch == null ? "" : `<span class="${kls}">${ch >= 0 ? "▲" : "▼"}${angka(Math.abs(ch), 1)}%</span>`) +
+    (b.idr ? `<span class="r">Rp ${ringkas(b.idr)}</span>` : "");
+  el.title = `Bitcoin (BTC) · ${b.sumber}` + (ch == null ? "" : ` · perubahan ${b.rentang}`) + ` · ${b.waktu}. Ketuk untuk detail di CoinGecko.`;
+  el.hidden = false;
+}
+if (MAN.btc_usd > 0) gambarBTC({usd: MAN.btc_usd, chg: MAN.btc_chg, idr: KURS ? MAN.btc_usd * KURS : null, sumber: "penutupan harian", rentang: "1 hari", waktu: MAN.btc_tanggal ? tglId(MAN.btc_tanggal) : ""});
+async function muatBTC(){
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,idr&include_24hr_change=true", {cache: "no-store"});
+    if (!r.ok) return;
+    const j = (await r.json()).bitcoin;
+    if (j && j.usd > 0) gambarBTC({usd: j.usd, chg: j.usd_24h_change, idr: j.idr || (KURS ? j.usd * KURS : null), sumber: "langsung (CoinGecko)", rentang: "24 jam",
+      waktu: new Date().toLocaleTimeString("id-ID", {hour: "2-digit", minute: "2-digit"}) + " WIB"});
+  } catch (e) { /* offline: tetap pakai angka harian */ }
+}
+muatBTC();
+setInterval(() => { if (!document.hidden) muatBTC(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) muatBTC(); });
 
 /* ---------------- tema ---------------- */
 const akar = document.documentElement;

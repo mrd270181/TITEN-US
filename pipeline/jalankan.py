@@ -185,8 +185,15 @@ def main():
     except Exception as e:
         k, tg = m_lama.get("kurs_usd_idr"), m_lama.get("kurs_tanggal")
         print(f"PERINGATAN: kurs gagal diambil ({e}) - pakai kurs terakhir {k} ({tg})")
+    try:
+        bu, bc, bt = harga.btc_usd()
+        print(f"BTC-USD {bu:,.0f} ({bc:+.2f}%, {bt})")
+        btc = {"btc_usd": bu, "btc_chg": bc, "btc_tanggal": bt}
+    except Exception as e:
+        btc = {kk: m_lama.get(kk) for kk in ("btc_usd", "btc_chg", "btc_tanggal")}
+        print(f"PERINGATAN: harga BTC gagal diambil ({e}) - pakai yang terakhir")
     simpan_state(con, os.path.join(a.keluar, "state"))
-    if harian(con, a.keluar, {**info, "mode": mode, "kurs_usd_idr": k, "kurs_tanggal": tg}, a.lama) is False:
+    if harian(con, a.keluar, {**info, "mode": mode, "kurs_usd_idr": k, "kurs_tanggal": tg, **btc}, a.lama) is False:
         return
 
     # kalender earnings + makro (gagal tidak menggagalkan pembaruan)
