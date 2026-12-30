@@ -28,12 +28,31 @@ def _bar(t):
     d = d.dropna(subset=["Close"])
     # bar terakhir bisa hari berjalan (UTC): dipertahankan supaya harga paling baru ikut terlihat;
     # pembaruan pagi WIB (±22.30-02.30 UTC) jatuh setelah bursa New York tutup, jadi sejajar dengan close saham.
-    t_, o, h, l, c, v = [], [], [], [], [], []
+    hari = {}
     for ix, b in d.iterrows():
-        cl = float(b["Close"])
-        t_.append(ix.date().isoformat()); c.append(round(cl, 2))
-        o.append(round(float(b["Open"]), 2)); h.append(round(float(b["High"]), 2)); l.append(round(float(b["Low"]), 2))
-        v.append(int(float(b["Volume"]) / cl) if cl else 0)  # Yahoo: volume kripto dalam USD -> jumlah koin
+        hari[ix.date().isoformat()] = (float(b["Open"]), float(b["High"]), float(b["Low"]), float(b["Close"]), float(b["Volume"] or 0))
+    # Yahoo kadang melewatkan 1-2 hari terakhir pada data harian kripto (30 Des 2026: 29 Des hilang).
+    # Bangun ulang 7 hari terakhir dari data per jam (hari = 00.00-24.00 UTC) dan isi/ganti.
+    try:
+        j = yf.download(t, period="8d", interval="1h", auto_adjust=False, progress=False, threads=False)
+        if hasattr(j.columns, "levels"):
+            j.columns = j.columns.get_level_values(0)
+        j = j.dropna(subset=["Close"])
+        if j.index.tz is not None:
+            j.index = j.index.tz_convert("UTC")
+        kel = {}
+        for ix, b in j.iterrows():
+            kel.setdefault(ix.date().isoformat(), []).append(b)
+        for tg, bs in sorted(kel.items())[1:]:          # hari pertama bisa terpotong -> lewati
+            hari[tg] = (float(bs[0]["Open"]), max(float(x["High"]) for x in bs), min(float(x["Low"]) for x in bs),
+                        float(bs[-1]["Close"]), sum(float(x["Volume"] or 0) for x in bs))
+    except Exception as e:
+        print(f"   kripto {t}: data per jam gagal ({e}) - pakai data harian saja")
+    t_, o, h, l, c, v = [], [], [], [], [], []
+    for tg in sorted(hari):
+        op, hi, lo, cl, vo = hari[tg]
+        t_.append(tg); c.append(round(cl, 2)); o.append(round(op, 2)); h.append(round(hi, 2)); l.append(round(lo, 2))
+        v.append(int(vo / cl) if cl else 0)                  # Yahoo: volume kripto dalam USD -> jumlah koin
     return {"t": t_, "o": o, "h": h, "l": l, "c": c, "v": v}
 
 
@@ -86,4 +105,5 @@ def tulis(keluar):
         tulis_json(os.path.join(data_dir, "emiten", f"{t}.json"),
                    {"harga": a, "lk": None, "cik": None, "akhir_fy": None, "rek": None, "kripto": True})
         _gabung(data_dir, t, a, _ringkas(t, nama, a))
-        print(f"kripto {t}: {len(a['t'])} hari ({a['t'][0]} s.d. {a['t'][-1]}), close {a['c'][-1]:,.0f}")
+        bolong = sum(1 for x, y in zip(a["t"], a["t"][1:]) if (date.fromisoformat(y) - date.fromisoformat(x)).days != 1)
+        print(f"kripto {t}: {len(a['t'])} hari ({a['t'][0]} s.d. {a['t'][-1]}), close {a['c'][-1]:,.0f}, celah tanggal {bolong}")
