@@ -131,6 +131,15 @@ def harian(con, keluar, info, lama=None):
         print(f"PERINGATAN: rekomendasi gagal ({e})")
     info = {**info, "tanpa_harga": kosong}
     ekspor.tulis(con, keluar, batas, info, rek)
+    try:                                     # Bitcoin untuk menu REKOMENDASI - gagal tidak menggagalkan pembaruan
+        import kripto
+        kripto.tulis(keluar)
+    except Exception as e:
+        print(f"PERINGATAN: data kripto gagal ({e})")
+        for f in ("kripto.json", os.path.join("emiten", "BTC-USD.json")):     # pakai salinan terakhir
+            src = os.path.join(lama or "", "data", f)
+            if lama and os.path.exists(src):
+                shutil.copy2(src, os.path.join(keluar, "data", f))
 
 
 def sesi_final_terakhir():

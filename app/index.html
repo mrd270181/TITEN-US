@@ -403,7 +403,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
 
   <section class="halaman" id="hal-rekomendasi">
     <div class="baris-kontrol">
-      <input class="kotak" id="rekInput" list="daftarTicker" placeholder="Ketik kode emiten, mis. NVDA">
+      <input class="kotak" id="rekInput" list="daftarTickerRek" placeholder="Ketik kode emiten, mis. NVDA atau BTC">
       <button class="chip" id="rekBuka">Lihat</button>
     </div>
     <div class="kepala-emiten" id="rekKepala"></div>
@@ -687,6 +687,7 @@ dl.profil dt{color:var(--teks-3)}dl.profil dd{margin:0}
     <div class="baris-kontrol">
       <input class="kotak" id="inputCari" list="daftarTicker" placeholder="Ketik ticker, mis. NVDA">
       <datalist id="daftarTicker"></datalist>
+      <datalist id="daftarTickerRek"></datalist>
       <button class="chip" id="tombolBuka">Buka</button>
     </div>
     <div class="kepala-emiten" id="kepalaEmiten"></div>
@@ -755,6 +756,12 @@ const ER_PER_TICKER = {};
 const erBerikut = t => (ER_PER_TICKER[t] || []).find(e => e.tanggal >= HARI_INI);
 const erTerakhir = t => (ER_PER_TICKER[t] || []).filter(e => e.tanggal < HARI_INI).pop();
 const PER_TICKER = Object.fromEntries(R.map(r => [r.ticker, r]));
+// Bitcoin: hanya untuk menu REKOMENDASI (tidak masuk screener/HARGA/SCALPING). Ketik BTC atau BITCOIN.
+let KRIPTO = [];
+try { KRIPTO = (await ambilJSON("data/kripto.json?v=" + MAN.versi)).baris || []; } catch (e) {}
+KRIPTO.forEach(r => (PER_TICKER[r.ticker] = r));
+const ALIAS_REK = {BTC: "BTC-USD", BITCOIN: "BTC-USD", "BTCUSD": "BTC-USD"};
+const kodeRek = q => { const t = q.trim().toUpperCase(); return PER_TICKER[t] ? t : (ALIAS_REK[t] && PER_TICKER[ALIAS_REK[t]] ? ALIAS_REK[t] : t); };
 // lencana kecil keanggotaan indeks: S&P · NSDQ · DOW
 function idxL(t){
   const r = PER_TICKER[t]; if (!r) return "";
@@ -943,6 +950,8 @@ saring();
 const TAB = ["CHART","KEYSTATS","FINANSIAL","BANDING","AKSI","PROFIL"];
 let tickerAktif = "NVDA", panelAktif = "CHART";
 document.getElementById("daftarTicker").innerHTML = R.map(r => `<option value="${r.ticker}">${esc(r.nama)}</option>`).join("");
+document.getElementById("daftarTickerRek").innerHTML = KRIPTO.map(r => `<option value="${r.ticker.split("-")[0]}">${esc(r.nama)} (kripto)</option>`).join("") +
+  R.map(r => `<option value="${r.ticker}">${esc(r.nama)}</option>`).join("");
 const elTab = document.getElementById("tabCari");
 elTab.innerHTML = TAB.map(t => `<button role="tab" data-t="${t}" aria-selected="${t === panelAktif}">${t}</button>`).join("");
 elTab.onclick = e => { const b = e.target.closest("button"); if (b) bukaPanel(b.dataset.t); };
@@ -1252,7 +1261,7 @@ function bukaRek(){
   if (!rekSiap){
     rekSiap = true;
     const inp = document.getElementById("rekInput");
-    const buka = () => { const t = inp.value.trim().toUpperCase(); if (PER_TICKER[t]) tampilRek(t); };
+    const buka = () => { const t = kodeRek(inp.value); if (PER_TICKER[t]) tampilRek(t); };
     document.getElementById("rekBuka").onclick = buka;
     inp.onkeydown = e => { if (e.key === "Enter") buka(); };
     inp.onchange = buka;
@@ -1287,13 +1296,33 @@ async function tampilRek(t){
   kepala.innerHTML = `<div class="memuat">Memuat ${t}…</div>`; el.innerHTML = "";
   try { await muatEmiten(t); } catch (e) { kepala.innerHTML = `<div class="memuat">Gagal memuat ${t} (${esc(e.message)}).</div>`; return; }
   if (rekTicker !== t) return;
-  kepala.innerHTML = kepalaHTML(t) + `<div style="flex-basis:100%"><button class="chip" id="rekKeCari">🔍 Buka chart & laporan keuangan di CARI</button></div>`;
+  kepala.innerHTML = kepalaHTML(t) + `<div style="flex-basis:100%"><button class="chip" id="rekKeCari">🔍 Buka chart${PER_TICKER[t].kripto ? "" : " & laporan keuangan"} di CARI</button></div>`;
   document.getElementById("rekKeCari").onclick = () => bukaEmiten(t);
   if (tabelRek) saringRek();
   isiRekomendasi(t);
 }
 function isiRekomendasi(t){
   const el = document.getElementById("rekIsi"), E = EMITEN[t] || {}, K = E.rek, r = PER_TICKER[t];
+  if (E.kripto || r.kripto){                 // Bitcoin: tanpa LK/valuasi/analis - hanya level harga & tabel harian
+    const a = E.harga || {t: []};
+    el.innerHTML = `<div class="kartu" style="font-size:13px">₿ <b>${esc(r.nama)}</b> diperdagangkan <b>24 jam, 7 hari seminggu</b> — tabel di bawah memuat <b>setiap hari</b> termasuk Sabtu, Minggu, dan hari libur bursa saham.
+        Satu hari = 00.00–24.00 UTC (<b>07.00–07.00 WIB</b>). Data ${a.t.length ? `${tglId(a.t[0])} s.d. ${tglId(a.t[a.t.length - 1])} (${a.t.length} hari)` : "belum ada"}.
+        Volume dalam jumlah koin. Tidak ada laporan keuangan, valuasi, atau analis untuk kripto.</div>` +
+      kotakLevel(t) +
+      `<div class="kartu" id="rekHarian"><div class="label-kecil" style="margin-top:0">Pergerakan harian · <b style="color:var(--merek-tua);letter-spacing:.02em">${t}</b> <span style="text-transform:none;letter-spacing:0">${esc(r.nama || "")}</span></div>
+        <div class="baris-kontrol">
+          <label class="redup">Dari <input type="date" class="kotak" id="rhDari"></label>
+          <label class="redup">Sampai <input type="date" class="kotak" id="rhSampai"></label>
+          <button class="chip" id="rhTerbaru" title="Kembali ke 10 hari terakhir">Terbaru</button>
+          <button class="chip" id="rhSemua" title="Tampilkan semua data sejak awal">Sejak awal</button>
+        </div>
+        <div class="ringkas-an" id="rhRingkas" style="margin-bottom:8px"></div>
+        <div class="bungkus-tabel" style="max-height:520px;min-height:0"><table class="data" id="rhTabel"></table></div></div>
+      <p class="redup" style="font-size:12px">Sumber harga: Yahoo Finance (BTC-USD). <b>Bukan rekomendasi investasi.</b></p>`;
+    tabelHarian(t, true);
+    document.getElementById("rhSemua").onclick = () => { RH_PAKSA = [a.t[0], a.t[a.t.length - 1]]; tabelHarian(t, true); };
+    return;
+  }
   if (!K){ el.innerHTML = `<div class="kartu kosong">Kartu rekomendasi untuk ${t} belum tersedia — muncul setelah pembaruan otomatis berikutnya.</div>`; return; }
   const L = K.lk, V = K.valuasi, A = K.analis, B = K.berita, eb = erBerikut(t);
   const kartu = (jd, nl, kt, tuju) => `<div class="kartu-rek" data-tuju="${tuju}" role="button" tabindex="0"><div class="jd">${jd}</div><div class="nl">${nl}</div><div class="kt">${kt}</div><div class="ke">${tuju === "kalender" ? "Buka di KALENDER ›" : "Lihat rincian ›"}</div></div>`;
@@ -2035,7 +2064,7 @@ function tabelHarian(t, reset){
   elT.querySelectorAll("tbody tr").forEach(tr => tr.style.cursor = "default");
   const naik = baris.filter(b => b.arah > 0).length, turun = baris.filter(b => b.arah < 0).length;
   document.getElementById("rhRingkas").innerHTML = baris.length ? `
-    <div class="sel"><span class="k">${baris.length} hari bursa</span><span class="besar angka ${kelasArah(u)}">${persen(u)}</span></div>
+    <div class="sel"><span class="k">${baris.length} hari${(EMITEN[t] || {}).kripto ? "" : " bursa"}</span><span class="besar angka ${kelasArah(u)}">${persen(u)}</span></div>
     <div class="sel"><span class="k">Naik · Turun</span><span class="besar"><span class="naik">${naik}</span> · <span class="turun">${turun}</span></span></div>
     <div class="sel"><span class="k">Total volume</span><span class="besar angka">${ringkas(tv)}</span></div>
     <div class="sel"><span class="k">Total value</span><span class="besar angka">${usd(tn)}</span></div>` : `<span class="redup">Tidak ada hari bursa di rentang itu.</span>`;
